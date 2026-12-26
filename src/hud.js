@@ -113,7 +113,12 @@ export function renderScene(a,g,t,ui) {
   meter(a,g,t)
   if(!touch) {
     a.save()
-    a.fade(983,0,297,110,[[0,'#07141c00'],[.68,'#04132185'],[1,'#04132167']],true)
+    c.save()
+    c.translate(1250,35);c.scale(1,.42)
+    const shade=c.createRadialGradient(0,0,35,0,0,290)
+    shade.addColorStop(0,'#041321bb');shade.addColorStop(1,'#04132100')
+    a.box(-290,-100,330,400,shade)
+    c.restore()
     a.shadow(0,2,4,'#020912')
     if(!g.boss) {
       a.brush(r.name,1225,43,34,C.paper,'right')

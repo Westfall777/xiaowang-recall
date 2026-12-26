@@ -6,7 +6,12 @@
     "dev": "node tools/serve.mjs",
     "test": "node --test qa/*.test.mjs",
     "verify": "node qa/browser.mjs",
-    "package": "npm run build && python tools/windows.py"
+    "verify:controls": "node qa/devices.mjs",
+    "verify:story": "node qa/replay.mjs west && node qa/replay.mjs east",
+    "verify:windows": "node qa/windows.mjs",
+    "preview": "node qa/preview.mjs",
+    "package:web": "npm run build && python tools/share.py",
+    "package": "npm run build && python tools/windows.py && python tools/share.py"
   },
   "devDependencies": {"esbuild":"0.28.2","playwright":"1.66.0"}
 }

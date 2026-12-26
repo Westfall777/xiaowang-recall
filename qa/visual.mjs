@@ -53,5 +53,14 @@ try{
   await capture('gift')
   await p.evaluate(()=>{testUI.show('end');testUI.ending=1})
   await capture('end')
+  await p.evaluate(()=>{testUI.choose(1)})
+  await capture('album-locked')
+  await p.evaluate(()=>{testUI.progress.film=[0,1,2,3,4,5,6,7];testUI.progress.endings=[0,1]})
+  for(let i=0;i<=8;i++){
+    await p.evaluate(n=>testUI.selectPhoto(n),i)
+    await capture('album-'+i)
+  }
+  await p.evaluate(()=>{testUI.back();testUI.show('');testUI.game.enter('east');testUI.askPause()})
+  await capture('pause-boss')
   console.log('Captured to',out)
 }finally{await browser.close()}

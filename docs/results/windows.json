@@ -1,0 +1,55 @@
+{
+  "html": "ca17178176eb38dabe12e619c707f6e0feebf3e5b0be1acfc32003baff27ab2c",
+  "archive": "dd75de07df622be78ad2e71f81d20a6806cc4fb66d6a49058c13312fd8317a3d",
+  "errors": [],
+  "unexpected": [],
+  "framesIn850ms0": 60,
+  "url": "midnightmail://game/index.html",
+  "version": "1.0.0",
+  "fresh": "home 开始历险",
+  "save": {
+    "version": 1,
+    "at": "pier",
+    "point": [
+      262,
+      589
+    ],
+    "seen": [
+      "pier"
+    ],
+    "wins": [],
+    "film": [],
+    "read": [],
+    "endings": [],
+    "deaths": 0,
+    "elapsed": 1.1166666666666651,
+    "gentle": false,
+    "best": {},
+    "bossTimes": {},
+    "foes": 0
+  },
+  "framesIn850ms1": 60,
+  "returning": "home 继续历险",
+  "reloaded": {
+    "version": 1,
+    "at": "pier",
+    "point": [
+      262,
+      589
+    ],
+    "seen": [
+      "pier"
+    ],
+    "wins": [],
+    "film": [],
+    "read": [],
+    "endings": [],
+    "deaths": 0,
+    "elapsed": 2.066666666666662,
+    "gentle": false,
+    "best": {},
+    "bossTimes": {},
+    "foes": 0
+  },
+  "photo": "completed"
+}

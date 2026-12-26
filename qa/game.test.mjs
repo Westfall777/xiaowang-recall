@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, fresh, restore } from '../src/game.js'
-import { hpCap, rooms, route, count, sealed, layout } from '../src/world.js'
+import { hpCap, rooms, route, count, sealed, layout, mapNeighbor, mapPoints } from '../src/world.js'
+import { unlocked } from '../src/photos.js'
 import { cast, strips } from '../src/cast.js'
 import { damageBoss, guard } from '../src/boss.js'
 import { Controller } from '../src/controller.js'
-import { readPad, DT, FLOOR, W, empty } from '../src/core.js'
+import { readPad, DT, FLOOR, empty } from '../src/core.js'
 import { arena, tape, fight, stopFight, pulse } from './runner.mjs'
 import { journey } from './journey.mjs'
 
@@ -88,6 +89,25 @@ test('one long direction press cannot spend more than one life on a gap',()=>{
   assert.equal(g.caughtDir,-1)
   run(g,{right:true},.2)
   assert.equal(g.caughtDir,0)
+})
+
+test('counterexample: a 160 ms movement lock alone repeatedly walks off the same ledge',()=>{
+  for(const dir of ['left','right']){
+    const g=training()
+    if(dir==='left'){g.enter('pier','right');g.foes=[]}
+    let count=0
+    const result=tape(g,()=>({[dir]:true}),8,g=>g.mode==='lost',g=>{
+      // A deliberately weaker recovery policy in this test only.
+      if(count!==g.stats.falls){
+        count=g.stats.falls
+        g.caughtDir=0
+        g.ignoreDirection=.16
+      }
+    })
+    assert.equal(result.mode,'lost')
+    assert.equal(result.stats.falls,5)
+    assert.ok(result.frames<=360)
+  }
 })
 
 test('riding a roof tracks both horizontal and vertical displacement, down+jump drops',()=>{
@@ -263,6 +283,70 @@ test('the game is frozen while a pause, map or guide is open',()=>{
   assert.equal(ui.game.t,t)
   ui.tick(empty)
   assert.ok(ui.game.t>t)
+})
+
+test('all 17 locations are reachable with directional map controls, including bends',()=>{
+  const points=mapPoints.flat()
+  for(let start=0;start<points.length;start++){
+    const seen=new Set([start])
+    for (const i of seen){
+      for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
+        const j=mapNeighbor(i,dx,dy)
+        if(j===i)continue
+        assert.ok((points[j][0]-points[i][0])*dx+(points[j][1]-points[i][1])*dy>0)
+        seen.add(j)
+      }
+    }
+    assert.equal(seen.size,17)
+  }
+  const left=id=>route[mapNeighbor(route.indexOf(id),-1,0)]
+  assert.equal(left('bamboo'),'dog')
+  assert.equal(left('king'),'wall')
+  assert.equal(left('owl'),'king')
+})
+
+test('album tracks each strip, holds back the group until a finale, exports only by choice',()=>{
+  const ui=new Controller();ui.write=()=>{}
+  const s={...fresh(),film:[4,0]}
+  ui.play(s);ui.askPause()
+  ui.choose(ui.menu.indexOf('合照底片'))
+  assert.equal(ui.shot,0)
+  ui.selectPhoto(-1)
+  assert.equal(ui.shot,8)
+  assert.deepEqual(ui.menu,['下一张','返回'])
+  assert.ok(unlocked(s,4)&&!unlocked(s,1)&&!unlocked(s,8))
+  s.film=cast.map((_,i)=>i)
+  assert.ok(!unlocked(s,8))
+  s.endings.push(0)
+  assert.ok(unlocked(s,8))
+  const downloads=[],faces=new Set()
+  ui.download=async(...args)=>downloads.push(args)
+  for(let k=0;k<4;k++){ui.choose(0);faces.add(ui.mood)}
+  assert.equal(faces.size,4)
+  assert.equal(downloads.length,0)
+  ui.choose(1)
+  assert.deepEqual(downloads,[[8,3]])
+  ui.back();assert.equal(ui.pane,'pause')
+  ui.back();assert.equal(ui.pane,'')
+})
+
+test('toggling gentle mode keeps damage and disqualifies that rematch from best times',()=>{
+  const ui=new Controller()
+  ui.write=()=>{}
+  ui.audio={effect:()=>{},setVolume:()=>{}}
+  ui.progress={...fresh(),wins:[0]}
+  ui.play(ui.progress,0)
+  ui.game.p.hp=2
+  ui.sel=5
+  ui.changeSettings(1);assert.equal(ui.game.p.hp,5)
+  ui.changeSettings(1);assert.equal(ui.game.p.hp,2)
+  ui.game.win();ui.detectMode()
+  assert.deepEqual(ui.progress.best,{})
+  ui.rematch()
+  assert.equal(ui.game.assisted,false)
+  ui.game.fightTime=12.345
+  ui.game.win();ui.detectMode()
+  assert.equal(ui.progress.best[0],12.35)
 })
 
 for(let i=0;i<cast.length;i++)test(cast[i].name+' can be beaten by reacting, cannot be beaten by a fixed attack rhythm in a new arena',()=>{

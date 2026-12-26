@@ -1,3 +1,4 @@
+import { loadReplay } from './playback.mjs'
 import { chromium } from 'playwright'
 import { strict as assert } from 'node:assert'
 import { writeFile, mkdir, readFile } from 'node:fs/promises'
@@ -26,42 +27,7 @@ const get=()=>page.evaluate(()=>({
 const captures=new Map()
 const start=performance.now()
 try{
-  // Advance the browser's rendering clock one 60 Hz slot at a time. No access to
-  // game code/state, no debug build, no setting a save, health or position.
-  await page.addInitScript(()=>{
-    const pending=new Map()
-    let idx=0,frame=0
-    window.requestAnimationFrame=f=>{pending.set(++idx,f);return idx}
-    window.cancelAnimationFrame=i=>pending.delete(i)
-    Object.defineProperty(performance,'now',{value:()=>frame*1000/60})
-    window.drawNext=()=>{
-      const all=Array.from(pending.values())
-      pending.clear()
-      ++frame
-      for(const fn of all)fn(frame*1000/60+.05)
-    }
-  })
-  await page.goto(url.href)
-  await page.waitForFunction(()=>document.querySelector('canvas[data-ready]'),null,{polling:100,timeout:15000})
-  assert.equal(await page.evaluate(()=>typeof window.$qa),'undefined')
-  await page.evaluate(events=>{
-    const mapping={left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',down:'ArrowDown',jump:'KeyZ',hit:'KeyX',dash:'KeyC',talk:'Enter',heal:'KeyA',cast:'KeyS'}
-    const map=new Map(events)
-    let down=[]
-    window.playRange=([a,b])=>{
-      for(let n=a;n<b;n++){
-        if(map.has(n)){
-          const next=map.get(n)
-          const send=(type,k)=>window.dispatchEvent(new KeyboardEvent(type,{code:mapping[k],bubbles:true,cancelable:true}))
-          for(const name of down)if(!next.includes(name))send('keyup',name)
-          for(const name of next)if(!down.includes(name))send('keydown',name)
-          down=next
-        }
-        window.drawNext()
-      }
-      return document.querySelector('#live').textContent
-    }
-  },data.events)
+  await loadReplay(page,url,data)
   const snap=async id=>{
     const image=await page.evaluate(()=>document.querySelector('canvas').toDataURL('image/png').split(',')[1])
     await writeFile(out+'/'+id+'.png',Buffer.from(image,'base64'))
@@ -92,12 +58,51 @@ try{
     prior=n
   }
   const state=await get(),sec=(performance.now()-start)/1000
-  const report={channel,order,ending,sha256,seconds:sec,frames:data.frames,events:data.events.length,errors,unexpected,...state}
-  await writeFile(out+'/report.json',JSON.stringify(report,null,2))
   assert.equal(state.save.wins.length,8)
+  assert.deepEqual(state.save.wins,data.save.wins)
+  assert.deepEqual(state.save.seen,data.save.seen)
   assert.equal(state.save.film.length,8)
   assert.deepEqual(state.save.endings,[ending])
   assert.match(state.live,/end/)
+  // Open the unlocked photo from the credits, swap expression and download
+  // the actual PNG. Test the second ending on this very same save afterward.
+  const key=async name=>{
+    await page.keyboard.press(name)
+    await page.evaluate(()=>{for(let i=0;i<16;i++)window.drawNext()})
+  }
+  await page.evaluate(n=>window.playRange([n,n+22]),data.frames)
+  await key('ArrowRight');await key('Enter')
+  assert.match((await get()).live,/album 换个表情/)
+  await snap('album')
+  if(order==='west')await key('Enter')
+  else {await key('Enter');await key('Enter')}
+  await key('ArrowDown')
+  const downloadPromise=page.waitForEvent('download',{timeout:12000})
+  await key('Enter')
+  const downloaded=await downloadPromise
+  const file=out+'/keepsake.png'
+  await downloaded.saveAs(file)
+  const png=await readFile(file)
+  assert.equal(png.readUInt32BE(16),1920)
+  assert.equal(png.readUInt32BE(20),1080)
+  assert.equal(png.toString('ascii',1,4),'PNG')
+  await key('Escape');await key('ArrowLeft');await key('Enter')
+  assert.match((await get()).live,/home 继续历险/)
+  await key('Enter')
+  // Walk to the fallen photograph at the final station.
+  await page.keyboard.down('ArrowRight')
+  await page.evaluate(()=>{for(let i=0;i<111;i++)window.drawNext()})
+  await page.keyboard.up('ArrowRight');await key('e')
+  assert.match((await get()).live,/撤回原图/)
+  if(!ending)await key('ArrowRight')
+  await key('Enter');await key('Escape')
+  const both=await get()
+  assert.match(both.live,/end/)
+  assert.deepEqual(both.save.endings,[ending,1-ending])
+  await snap('both-endings')
+  const report={channel,version:browser.version(),order,ending,sha256,seconds:sec,frames:data.frames,events:data.events.length,errors,unexpected,...state,
+    photo:downloaded.suggestedFilename(),size:png.length,both:both.save.endings}
+  await writeFile(out+'/report.json',JSON.stringify(report,null,2))
   assert.equal(errors.length+unexpected.length,0)
   console.log(JSON.stringify(report))
 }catch(e){

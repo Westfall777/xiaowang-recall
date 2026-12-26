@@ -105,7 +105,7 @@ export class Paint {
     this.c.drawImage(this.art.tiles,sx+sw*src,sy,sw*(end-src),sh,x,y,w,h)
   }
   font(size,style='body') {
-    this.c.font=(style==='ink'?'':'500 ')+size+'px '+(style==='ink'?'Brush, KaiTi, serif':'Post, "Microsoft YaHei", sans-serif')
+    this.c.font=(style==='ink'?'':'500 ')+size+'px '+(style==='ink'?'Brush, Post, KaiTi, serif':'Post, "Microsoft YaHei", sans-serif')
   }
   text(str,x,y,size=22,color=C.paper,align='center',style='body',max=1200) {
     const c=this.c

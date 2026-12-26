@@ -1,0 +1,80 @@
+{
+  "channel": "chrome",
+  "version": "159.0.8154.113",
+  "sha256": "ca17178176eb38dabe12e619c707f6e0feebf3e5b0be1acfc32003baff27ab2c",
+  "samples": [
+    {
+      "width": 1366,
+      "height": 768,
+      "dpr": 1,
+      "pass": 1,
+      "backing": [
+        1280,
+        720
+      ],
+      "elapsedMs": 3600,
+      "frames": 594,
+      "hz": 165,
+      "median": 6.1,
+      "p95": 6.1,
+      "p99": 6.2,
+      "above50": 0,
+      "location": "雾灯渡"
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "dpr": 1,
+      "pass": 2,
+      "backing": [
+        1280,
+        720
+      ],
+      "elapsedMs": 3600,
+      "frames": 594,
+      "hz": 165,
+      "median": 6.1,
+      "p95": 6.1,
+      "p99": 6.2,
+      "above50": 0,
+      "location": "雾灯渡"
+    },
+    {
+      "width": 2560,
+      "height": 1440,
+      "dpr": 1.5,
+      "pass": 1,
+      "backing": [
+        1280,
+        720
+      ],
+      "elapsedMs": 3600,
+      "frames": 594,
+      "hz": 165,
+      "median": 6.1,
+      "p95": 6.1,
+      "p99": 6.2,
+      "above50": 0,
+      "location": "雾灯渡"
+    },
+    {
+      "width": 2560,
+      "height": 1440,
+      "dpr": 1.5,
+      "pass": 2,
+      "backing": [
+        1280,
+        720
+      ],
+      "elapsedMs": 3600,
+      "frames": 594,
+      "hz": 165,
+      "median": 6.1,
+      "p95": 6.1,
+      "p99": 6.2,
+      "above50": 0,
+      "location": "雾灯渡"
+    }
+  ],
+  "errors": []
+}

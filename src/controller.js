@@ -1,7 +1,8 @@
 import { DT,clamp } from './core.js'
 import { Game,fresh,restore } from './game.js'
 import { cast,intro,endings } from './cast.js'
-import { hpCap,rooms,mapLines,route } from './world.js'
+import { hpCap,rooms,mapNeighbor,route } from './world.js'
+import { unlocked,initialPose } from './photos.js'
 
 const STORE='midnight-mail/save-v1', OPTIONS='midnight-mail/preferences-v1'
 function load(id) {
@@ -33,12 +34,15 @@ export class Controller {
     const s=this.progress,g=this.game
     switch(this.pane) {
       case 'home':return s?['继续历险','回执簿','招式手册','游戏设置','重新启程']:['开始历险','回执簿','招式手册','游戏设置']
-      case 'pause':return ['继续游戏',...(g?.practice?[]:['夜邮城图']),'招式手册','游戏设置',g.boss?'重试本战':'重回存档点',g.practice?'返回回执簿':'回到标题']
+      case 'pause':return ['继续游戏',...(g?.practice?[]:['夜邮城图']),'招式手册','游戏设置',
+        ...(g?.practice?[]:['合照底片']),g.boss?'重试本战':'重回存档点',
+        ...(g.boss&&!g.practice?['退回上一站']:[]),g.practice?'返回回执簿':'回到标题']
       case 'settings':return ['操作方案','音乐音量','音效音量','画面震动','路上提示','轻松模式','全屏切换','返回']
       case 'reset':return ['保留旧进度','重新启程']
-      case 'end':return ['回到标题','打开回执簿']
+      case 'end':return ['回到标题','合照底片','打开回执簿']
       case 'guide':return ['返回']
-      case 'book':return ['再战一场','返回']
+      case 'book':return ['再战一场','合照底片','返回']
+      case 'album':return unlocked(s,this.shot)?['换个表情','保存照片']:['下一张','返回']
       case 'map':return []
       case '':
         if(g?.mode==='lost')return ['再来一次',g.practice?'返回回执簿':g.boss?'退回上一站':'回到标题']
@@ -98,8 +102,9 @@ export class Controller {
       }
       if(this.game){
         this.game.save.gentle=o.gentle
+        if(o.gentle)this.game.assisted=true
         const p=this.game.p
-        p.hp=clamp(p.hp+(o.gentle?3:0),1,hpCap(this.game.save))
+        p.hp=clamp(p.hp+(o.gentle?3:-3),1,hpCap(this.game.save))
       }
     }
     if(k===6)this.fullscreen()
@@ -111,6 +116,18 @@ export class Controller {
   openBook(){
     this.game=null
     this.show('book')
+  }
+  selectPhoto(n) {
+    this.shot=wrap(n,9)
+    this.mood=initialPose(this.shot)
+    this.sel=0
+    this.sound('page')
+  }
+  openAlbum() {
+    this.albumOrigin=this.pane
+    this.albumChoice=this.sel
+    this.show('album')
+    this.selectPhoto(unlocked(this.progress,8)?8:this.progress?.film.at(-1)??0)
   }
   map() {
     const r=this.game.room
@@ -138,7 +155,8 @@ export class Controller {
   back() {
     const p=this.pane
     if(p==='home')return
-    if(p==='settings'||p==='guide'||p==='map')this.show(this.origin)
+    if(p==='album')this.show(this.albumOrigin,this.albumChoice)
+    else if(p==='settings'||p==='guide'||p==='map')this.show(this.origin)
     else if(p==='pause')this.show('')
     else if(p==='book'||p==='reset')this.show('home')
     else if(p==='intro'||p==='ending')this.skip()
@@ -170,7 +188,7 @@ export class Controller {
     this.lastMode=g.mode;this.age=0;this.sel=0;this.areas=[]
     if(g.mode==='result'){
       const best=this.progress.best
-      if(!g.save.gentle){
+      if(!g.assisted){
         best[g.replay]=Math.min(best[g.replay]??Infinity,Number(g.fightTime.toFixed(2)))
         this.store(this.progress)
       }
@@ -196,13 +214,20 @@ export class Controller {
         else this.show('reset')
         break
       case '回执簿':case '打开回执簿':case '返回回执簿':this.openBook();break
+      case '合照底片':this.openAlbum();break
+      case '下一张':this.selectPhoto(this.shot+1);break
+      case '换个表情':this.mood=(this.mood+1)%4;this.sound('photo');break
+      case '保存照片':
+        this.download(this.shot,this.mood).then(()=>this.message('已生成照片 · 在下载中查看'))
+          .catch(()=>this.message('当前窗口无法保存，可截屏留念。'))
+        break
       case '招式手册':case '游戏设置':
         this.origin=this.pane;this.show(item==='招式手册'?'guide':'settings')
         break
       case '继续游戏':this.show('');break
       case '夜邮城图':this.map();break
       case '重试本战':case '重回存档点':case '再来一次':g.retry();this.show('');break
-      case '退回上一站':g.retreat();this.show('');break
+      case '退回上一站':g.retreat();this.show('');this.detectMode();break
       case '回到标题':this.returnHome();break
       case '返回':case '保留旧进度':this.back();break
       case '再战一场':this.rematch();break
@@ -213,9 +238,7 @@ export class Controller {
     }
   }
   selectMap(dx,dy) {
-    const r=route[this.cell],i=mapLines.findIndex(row=>row.includes(r))
-    const row=mapLines[wrap(i+dy,3)],j=mapLines[i].indexOf(r)
-    this.cell=route.indexOf(row[wrap(Math.min(j,row.length-1)+dx,row.length)])
+    this.cell=mapNeighbor(this.cell,dx,dy)
   }
   area(x,y,w,h,click,hover=null) {this.areas.push({x,y,w,h,click,hover})}
   hit(x,y) {
@@ -251,6 +274,7 @@ export class Controller {
       this.sound('nav')
       if(this.pane==='map')this.selectMap(dx,dy)
       else if(this.pane==='book'&&dx)this.book=wrap(this.book+dx,8)
+      else if(this.pane==='album'&&dx)this.selectPhoto(this.shot+dx)
       else if(this.pane==='settings'&&dx&&this.sel<6)this.changeSettings(dx)
       else if(this.menu.length)this.sel=wrap(this.sel+(dy||dx),this.menu.length)
     }

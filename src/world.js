@@ -110,6 +110,25 @@ export const mapLines = [
   ['lens','chen','tide','sea','climb','owl']
 ]
 export const route = mapLines.flat()
+// Keep the keyboard cursor and the drawn map in the same coordinate system.
+export const mapPoints = [
+  [[336,460],[489,460],[641,460],[795,460],[958,460]],
+  [[548,337],[388,337],[228,337],[228,211],[388,211],[548,211]],
+  [[734,337],[894,337],[1053,337],[1053,211],[894,211],[734,211]]
+]
+const points=mapPoints.flat()
+export function mapNeighbor(index,dx,dy){
+  const [x,y]=points[index]
+  let best=index,min=Infinity
+  // Respect the visual rows even where the route doubles back.
+  for(let i=0;i<points.length;i++){
+    const [u,v]=points[i]
+    if(dy?dy*(v-y)<=0:v!==y||dx*(u-x)<=0)continue
+    const cost=dy?Math.abs(v-y)*W+Math.abs(u-x):Math.abs(u-x)
+    if(cost<min){min=cost;best=i}
+  }
+  return best
+}
 export function layout(room) {
   const out = room.blocks.map(([x,w]) => ({x,w,y:room.floor,baseX:x,baseY:room.floor,hard:true}))
   for (const [x,y,w,dx=0,dy=0,period=1] of room.roofs)

@@ -93,7 +93,7 @@ export function navigatorFor(order='west',end=1,log=()=>{}) {
     return a
   }
 }
-export function journey({order='west',ending=1,verbose=false,limit=18500}={}) {
+export function journey({order='west',ending=1,verbose=false,limit=18500,onSound}={}) {
   const ui=new Controller()
   ui.write=()=>{}
   ui.input={names:{}}
@@ -104,6 +104,7 @@ export function journey({order='west',ending=1,verbose=false,limit=18500}={}) {
     if(line[1]==='mode')modeLog.push(line)
   })
   let prev={},n=0
+  if(onSound)ui.audio={effect:k=>onSound(n,k)}
   try{
     for(;n<limit&&ui.pane!=='end';n++){
       const held=decide(ui,n)

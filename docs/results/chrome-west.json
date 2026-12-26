@@ -1,0 +1,82 @@
+{
+  "channel": "chrome",
+  "version": "159.0.8154.113",
+  "order": "west",
+  "ending": 1,
+  "sha256": "ca17178176eb38dabe12e619c707f6e0feebf3e5b0be1acfc32003baff27ab2c",
+  "seconds": 64.4783671,
+  "frames": 15811,
+  "events": 3375,
+  "errors": [],
+  "unexpected": [],
+  "save": {
+    "version": 1,
+    "at": "sun",
+    "point": null,
+    "seen": [
+      "pier",
+      "east",
+      "court",
+      "bamboo",
+      "dog",
+      "fans",
+      "tang",
+      "wall",
+      "king",
+      "lens",
+      "chen",
+      "tide",
+      "sea",
+      "climb",
+      "owl",
+      "sky",
+      "sun"
+    ],
+    "wins": [
+      0,
+      2,
+      3,
+      4,
+      1,
+      5,
+      6,
+      7
+    ],
+    "film": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "read": [],
+    "endings": [
+      1
+    ],
+    "deaths": 0,
+    "elapsed": 228.63333333328973,
+    "gentle": false,
+    "best": {},
+    "bossTimes": {
+      "0": 7.041666666666806,
+      "1": 8.433333333333495,
+      "2": 12.958333333333238,
+      "3": 10.383333333333384,
+      "4": 19.266666666666215,
+      "5": 11.674999999999978,
+      "6": 13.533333333333205,
+      "7": 22.25833333333271
+    },
+    "foes": 22
+  },
+  "live": "end 回到标题",
+  "photo": "小王历险记-全家福-紫光瞪眼.png",
+  "size": 3008574,
+  "both": [
+    1,
+    0
+  ]
+}

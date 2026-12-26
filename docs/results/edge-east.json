@@ -1,0 +1,82 @@
+{
+  "channel": "msedge",
+  "version": "159.0.4402.78",
+  "order": "east",
+  "ending": 0,
+  "sha256": "ca17178176eb38dabe12e619c707f6e0feebf3e5b0be1acfc32003baff27ab2c",
+  "seconds": 31.8963983,
+  "frames": 15501,
+  "events": 3190,
+  "errors": [],
+  "unexpected": [],
+  "save": {
+    "version": 1,
+    "at": "sun",
+    "point": null,
+    "seen": [
+      "pier",
+      "east",
+      "court",
+      "lens",
+      "chen",
+      "tide",
+      "sea",
+      "climb",
+      "owl",
+      "bamboo",
+      "dog",
+      "fans",
+      "tang",
+      "wall",
+      "king",
+      "sky",
+      "sun"
+    ],
+    "wins": [
+      0,
+      1,
+      5,
+      6,
+      2,
+      3,
+      4,
+      7
+    ],
+    "film": [
+      0,
+      4,
+      5,
+      6,
+      1,
+      2,
+      3,
+      7
+    ],
+    "read": [],
+    "endings": [
+      0
+    ],
+    "deaths": 0,
+    "elapsed": 226.15833333329198,
+    "gentle": false,
+    "best": {},
+    "bossTimes": {
+      "0": 7.041666666666806,
+      "1": 10.425000000000049,
+      "2": 11.191666666666672,
+      "3": 7.658333333333504,
+      "4": 17.91666666666629,
+      "5": 11.97499999999996,
+      "6": 12.449999999999934,
+      "7": 22.25833333333271
+    },
+    "foes": 24
+  },
+  "live": "end 回到标题",
+  "photo": "小王历险记-全家福-灵魂出窍.png",
+  "size": 2972347,
+  "both": [
+    0,
+    1
+  ]
+}

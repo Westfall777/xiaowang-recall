@@ -62,6 +62,7 @@ export class Game {
     this.wind=0;this.shake=0;this.hitStop=0;this.flash=0;this.t=0;this.modeTime=0
     this.pending={}
     this.fightTime=0
+    this.assisted=!!s.gentle
     this.ignoreDirection=.09
     this.caughtDir=0;this.walkInput=0;this.holdTime=0
     this.roomStamp=retry?0:first?2.2:1.15

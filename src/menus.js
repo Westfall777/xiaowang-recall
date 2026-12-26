@@ -1,9 +1,10 @@
 import { H,W,clamp,clock } from './core.js'
 import { C,drawStar } from './paint.js'
 import { intro,cast,endings } from './cast.js'
-import { hpCap,rooms,count,mapLines,route,goal } from './world.js'
+import { rooms,count,mapLines,mapPoints,route,goal } from './world.js'
 import { motes } from './scenery.js'
 import { fillKeys,renderScene } from './hud.js'
+import { album } from './photos.js'
 
 const wash=(a,alpha=.62)=>{a.save();a.alpha(alpha);a.box(0,0,W,H,'#020c16');a.restore()}
 function button(a,ui,i,x,y,w,h,style='script',override) {
@@ -101,7 +102,7 @@ function title(a,ui){
   if(!ui.storageOK)a.text('无法写入存档，进度只在本次打开时有效。',925,663,18,C.gold)
 }
 function base(a,ui){
-  if(ui.game&&ui.pane!=='end'&&ui.pane!=='ending'){
+  if(ui.game&&!['end','ending','album'].includes(ui.pane)){
     renderScene(a,ui.game,ui.t,ui);wash(a,.72)
   }else {
     a.full('post');wash(a,.62)
@@ -111,11 +112,12 @@ function base(a,ui){
 
 function pause(a,ui){
   const g=ui.game
-  a.sheet(411,99,458,530)
-  a.brush('暂停',640,167,55)
-  a.rhythm(640,213,242)
-  a.text(g.room.name+'    ·    '+(g.practice?'再战':clock(g.save.elapsed)),640,248,19,C.gold)
-  for(let i=0;i<ui.menu.length;i++)button(a,ui,i,640,305+i*51,323,50)
+  const top=ui.menu.length===8?46:ui.menu.length===7?70:112
+  a.sheet(411,top,458,Math.min(650-top,720-2*top))
+  a.brush('暂停',640,top+63,53)
+  a.rhythm(640,top+105,242)
+  a.text(g.room.name+'    ·    '+(g.practice?'再战':clock(g.save.elapsed)),640,top+135,19,C.gold)
+  for(let i=0;i<ui.menu.length;i++)button(a,ui,i,640,top+194+i*51,323,50)
   footer(a,ui)
 }
 function settings(a,ui){
@@ -192,8 +194,9 @@ function book(a,ui){
   a.wrap(seen?d.gift+' · '+fillKeys(d.desc,ui.keys):'在「'+d.room+'」相遇。拿到回执后可以再战。',542,461,520,19,30,C.gold,'left')
   const best=s?.best[ui.book]
   if(best)a.text('再战最佳  '+best.toFixed(2)+' 秒',x,570,18,C.gold)
-  button(a,ui,0,692,560,228,50,'solid',seen?'再战一场':'尚未击败')
-  button(a,ui,1,945,560,183,50,'solid')
+  button(a,ui,0,617,560,180,50,'solid',seen?'再战一场':'尚未击败')
+  button(a,ui,1,809,560,174,50,'solid')
+  button(a,ui,2,988,560,148,50,'solid')
   corner(a,ui)
   if(!ui.input.touchMode)a.text('← →  选择人物      ↑ ↓  选择操作      再战的首领生命提升 20%',640,678,18,C.paper)
 }
@@ -203,11 +206,7 @@ function mapScreen(a,ui){
   a.sheet(65,51,1150,595)
   a.brush('夜邮城图',640,118,51)
   a.text('回执  '+count(save)+'/7      底片  '+save.film.length+'/8',1128,118,20,C.gold,'right')
-  const pos=[
-    [[336,460],[489,460],[641,460],[795,460],[958,460]],
-    [[548,337],[388,337],[228,337],[228,211],[388,211],[548,211]],
-    [[734,337],[894,337],[1053,337],[1053,211],[894,211],[734,211]]
-  ]
+  const pos=mapPoints
   const link=(p,q,done=true)=>a.line(p[0],p[1],q[0],q[1],done?'#cdab71':'#46606b',3)
   for(let i=0;i<pos.length;i++){
     const row=pos[i]
@@ -336,7 +335,7 @@ function resultScreen(a,ui) {
     a.brush('再战告捷',640,181,54)
     a.sprite(d.art,d.row*4+3,640,371,139)
     a.text(d.name+'    ·    '+g.fightTime.toFixed(2)+' 秒',640,411,25,C.gold)
-    a.text(s.gentle?'轻松模式不计入最佳用时':'个人最佳  '+ui.progress.best[id]+' 秒',640,451,19,C.grey)
+    a.text(g.assisted?'轻松模式不计入最佳用时':'个人最佳  '+ui.progress.best[id]+' 秒',640,451,19,C.grey)
     dual(a,ui,526)
   }else if(g.mode==='choice'){
     wash(a,.76)
@@ -364,7 +363,7 @@ function epilogue(a,ui){
   a.sprite('moods',ui.ending===0?2:3,640,486,201)
   a.rhythm(640,502,680)
   a.text('历险 '+clock(s.elapsed)+'      回执 7/7      底片 '+s.film.length+'/8      掉线 '+s.deaths+' 次',640,540,22,C.paper)
-  dual(a,ui,603)
+  for(let i=0;i<3;i++)button(a,ui,i,381+i*259,603,234,53,'solid')
   a.text(s.endings.length===2?'两个结局都已收录。':'继续历险，在天穹拾起照片可以重选结局。',640,667,18,C.grey)
 }
 export function render(a,ui){
@@ -380,6 +379,7 @@ export function render(a,ui){
     base(a,ui)
     if(ui.pane==='settings')settings(a,ui)
     if(ui.pane==='book')book(a,ui)
+    if(ui.pane==='album')album(a,ui,button,corner)
     if(ui.pane==='guide')guide(a,ui)
     if(ui.pane==='map')mapScreen(a,ui)
     if(ui.pane==='pause')pause(a,ui)

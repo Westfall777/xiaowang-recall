@@ -5,6 +5,8 @@ import { TITLE } from '../src/core.js'
 import { resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { journey } from './journey.mjs'
+import { loadReplay } from './playback.mjs'
 const zip=resolve('release',TITLE+'-Windows-x64.zip')
 await mkdir('work',{recursive:true})
 const tmp=await mkdtemp(resolve('work','wincheck-'))
@@ -82,6 +84,51 @@ for(let pass=0;pass<2;pass++){
       assert.match(await read(),/map/)
       await snap('map')
     }
+  }finally{await app.close()}
+}
+// Exercise the custom protocol and local PNG export separately, in a fresh
+// profile, with the replay clock. The regular keyboard smoke tests above run
+// on the real clock. Prevent the test from touching the user's Downloads.
+{
+  const app=await electron.launch({executablePath,args:['--start-hidden','--user-data-dir='+resolve(tmp,'photos')],timeout:20000})
+  try{
+    const page=await app.firstWindow()
+    page.on('pageerror',e=>result.errors.push(e.message))
+    page.on('request',r=>{if(/^https?:/.test(r.url()))result.unexpected.push(r.url().slice(0,40))})
+    await page.waitForSelector('canvas[data-ready]')
+    await app.evaluate(({session},path)=>{
+      const s=session.defaultSession
+      s.setDownloadPath(path)
+      s.on('will-download',(_,item)=>{
+        item.setSavePath(path+'/native-photo.png')
+        item.once('done',(_,state)=>{globalThis.nativeDownload=state})
+      })
+    },tmp)
+    const run=journey()
+    await loadReplay(page,null,run)
+    await page.evaluate(()=>window.playRange([0,447]))
+    const press=async code=>{
+      await page.keyboard.press(code)
+      await page.evaluate(()=>{for(let i=0;i<17;i++)window.drawNext()})
+    }
+    const read=()=>page.locator('#live').textContent()
+    await press('Escape')
+    assert.match(await read(),/pause/)
+    for(let i=0;i<4;i++)await press('ArrowDown')
+    await press('Enter')
+    assert.match(await read(),/album 换个表情/)
+    await press('ArrowDown')
+    await press('Enter')
+    for(let i=0;i<50;i++){
+      if(await app.evaluate(()=>globalThis.nativeDownload))break
+      // Keep the renderer delivering idle canvas encoding callbacks while the PNG is pending.
+      await page.evaluate(()=>window.drawNext())
+      await page.waitForTimeout(100)
+    }
+    result.photo=await app.evaluate(()=>globalThis.nativeDownload)
+    assert.equal(result.photo,'completed')
+    const png=await readFile(resolve(tmp,'native-photo.png'))
+    assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1920,1080])
   }finally{await app.close()}
 }
 assert.equal(result.errors.length+result.unexpected.length,0)
