@@ -92,6 +92,8 @@ export class Sound {
       case 'swish':air(5300,350,.17,.203,1.8);tone(630,110,.08,.039,'triangle');break
       case 'poof':case 'box':air(710,117,.18,.259);tone(246,86,.203,.18);bell(1445,.045);break
       case 'spring':tone(167,703,.218,.095,'triangle');break
+      case 'drum':air(875,116,.23,.33);tone(133,53,.54,.35);tone(296,101,.19,.077,'triangle');break
+      case 'reply':air(5150,185,.25,.31,1.7);tone(207,53,.24,.16,'triangle');bell(1159,.065);break
       case 'bark':tone(296,106,.151,.092,'sawtooth');tone(270,110,.12,.08,'triangle',.13);break
       case 'parry':case 'block':air(6011,880,.132,.26);bell(type==='parry'?836:446);break
       case 'photo':case 'click':air(4370,910,.12,.38);tone(1066,661,.074,.11,'triangle',.09);break

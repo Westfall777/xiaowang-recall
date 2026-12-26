@@ -1,11 +1,11 @@
 {
-  "html": "ca17178176eb38dabe12e619c707f6e0feebf3e5b0be1acfc32003baff27ab2c",
-  "archive": "dd75de07df622be78ad2e71f81d20a6806cc4fb66d6a49058c13312fd8317a3d",
+  "html": "d366d40710abd568d142e04480d9eb9bd52ddde524f3d155b886a3a9f5720b5d",
+  "archive": "67034343c5026708b4d468a2eb053d68fc7c20e2e39b574b08407fad71ab1c41",
   "errors": [],
   "unexpected": [],
-  "framesIn850ms0": 60,
+  "framesIn850ms0": 61,
   "url": "midnightmail://game/index.html",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "fresh": "home 开始历险",
   "save": {
     "version": 1,
@@ -22,13 +22,20 @@
     "read": [],
     "endings": [],
     "deaths": 0,
-    "elapsed": 1.1166666666666651,
+    "elapsed": 1.0499999999999987,
     "gentle": false,
     "best": {},
     "bossTimes": {},
-    "foes": 0
+    "foes": 0,
+    "stamps": {
+      "drums": 0,
+      "kite": 0,
+      "mirror": false
+    },
+    "mirrorBest": 0,
+    "relayBest": 0
   },
-  "framesIn850ms1": 60,
+  "framesIn850ms1": 62,
   "returning": "home 继续历险",
   "reloaded": {
     "version": 1,
@@ -45,11 +52,29 @@
     "read": [],
     "endings": [],
     "deaths": 0,
-    "elapsed": 2.066666666666662,
+    "elapsed": 1.5916666666666635,
     "gentle": false,
     "best": {},
     "bossTimes": {},
-    "foes": 0
+    "foes": 0,
+    "stamps": {
+      "drums": 0,
+      "kite": 0,
+      "mirror": false
+    },
+    "mirrorBest": 0,
+    "relayBest": 0
   },
-  "photo": "completed"
+  "photo": "completed",
+  "exportFilm": [
+    0
+  ],
+  "imported": {
+    "from": "external",
+    "point": [
+      262,
+      589
+    ],
+    "film": []
+  }
 }

@@ -1,7 +1,8 @@
 import { H,W,clamp,clock } from './core.js'
 import { C,drawStar } from './paint.js'
-import { intro,cast,endings } from './cast.js'
-import { rooms,count,mapLines,mapPoints,route,goal } from './world.js'
+import { intro,cast,endings,fighter } from './cast.js'
+import { rooms,count,mapLines,mapPoints,route,goal,objective,targets,sideDone,hpCap } from './world.js'
+import { marathon,available } from './relay.js'
 import { motes } from './scenery.js'
 import { fillKeys,renderScene } from './hud.js'
 import { album } from './photos.js'
@@ -116,14 +117,14 @@ function pause(a,ui){
   a.sheet(411,top,458,Math.min(650-top,720-2*top))
   a.brush('暂停',640,top+63,53)
   a.rhythm(640,top+105,242)
-  a.text(g.room.name+'    ·    '+(g.practice?'再战':clock(g.save.elapsed)),640,top+135,19,C.gold)
+  a.text(g.room.name+'    ·    '+(g.relay?'连战 '+(g.relay.rounds.length+1)+' / 8':g.practice?'再战':clock(g.save.elapsed)),640,top+135,19,C.gold)
   for(let i=0;i<ui.menu.length;i++)button(a,ui,i,640,top+194+i*51,323,50)
   footer(a,ui)
 }
 function settings(a,ui){
   const o=ui.options
   const values=[o.alt?'WASD  +  J K L':'方向键  +  Z X C',o.music,o.fx,o.shake?'开启':'关闭',o.tips?'开启':'关闭',o.gentle?'开启':'关闭']
-  const info=['切换两套键盘布局，手柄与触控不受影响。','调整背景音乐的音量。','调整打击、脚步和菜单的音量。','关闭画面震动和受击时的全屏闪光。','显示沿途的按键提醒。','额外三封生命，受击后无敌更久。随时可改。','也可按 F 在窗口和全屏之间切换。','保存设置并返回。']
+  const info=['切换两套键盘布局，手柄与触控不受影响。','调整背景音乐的音量。','调整打击、脚步和菜单的音量。','关闭画面震动和受击时的全屏闪光。','显示沿途的按键提醒。','额外三封生命，受击后无敌更久。随时可改。','也可按 F 在窗口和全屏之间切换。','把进度带到另一台设备，或找回上一次存档。','保存设置并返回。']
   a.sheet(265,45,750,603)
   a.brush('游戏设置',640,106,50)
   a.rhythm(640,152,248)
@@ -139,10 +140,31 @@ function settings(a,ui){
     a.text('‹',644,y-1,32,C.gold);a.text('›',914,y-1,32,C.gold)
     ui.area(333,y-24,614,48,(x)=>{ui.sel=i;ui.changeSettings(x<773?-1:1)},()=>ui.sel=i)
   }
-  button(a,ui,6,502,540,222,52,'solid')
-  button(a,ui,7,779,540,222,52,'solid')
+  for(let i=0;i<3;i++)button(a,ui,6+i,436+i*204,540,188,52,'solid')
   a.text(info[ui.sel],640,602,19,'#bbd6d4')
   corner(a,ui);footer(a,ui)
+}
+function files(a,ui){
+  const replace=ui.pane==='replace'
+  a.sheet(161,64,958,588)
+  a.brush(replace?'确认进度':'存档管理',640,131,53)
+  a.rhythm(640,177,262)
+  const row=(s,y,label,light)=>{
+    a.rect(224,y-54,832,108,7,light?'#203f4b':'#102a37',light?C.gold:'#36505b',1.5)
+    a.brush(label,314,y,31,light?C.gold:C.paper)
+    if(!s){a.text('暂无存档',425,y,22,C.grey,'left');return}
+    a.text(rooms[s.at].name+'    ·    '+clock(s.elapsed)+'    ·    '+(s.gentle?'轻松模式':'标准模式'),432,y-20,22,C.paper,'left')
+    a.text('回执 '+count(s)+'/7      底片 '+s.film.length+'/8      结局 '+s.endings.length+'/2      镜中人 '+(s.stamps.mirror?'已击败':'未击败'),433,y+21,18,C.teal,'left')
+  }
+  row(ui.progress,255,'当前',false)
+  row(replace?ui.incoming:ui.backup,391,replace?'即将载入':'备份',replace)
+  a.text(replace?'将返回标题。现有进度会替换上一份本机备份。':'导出 JSON 文件可在网页版和 Windows 版之间转移故事进度与纪录。',640,490,20,C.paper)
+  if(replace)dual(a,ui,570)
+  else{
+    a.text('重新启程或载入进度时保留一份本机备份。连战仅保存最佳用时。',640,524,17,C.grey)
+    for(let i=0;i<4;i++)button(a,ui,i,334+204*i,585,188,51,'solid')
+  }
+  footer(a,ui);corner(a,ui)
 }
 function guide(a,ui){
   const k=ui.keys
@@ -168,7 +190,8 @@ function guide(a,ui){
     a.brush(title,x+132,y,27,C.gold)
     a.text(body,x+183,y,18,C.paper,'left','body',243)
   })
-  a.text('生命看信封，墨量看菱形。两片底片换一封生命。长按下再跳可以穿过薄屋檐。',640,526,18,'#bbd6d4')
+  a.text('迎着攻击冲刺触发回锋，金光消失前按 '+k.hit+'，一笔能打到身前和背后。',640,515,20,C.gold)
+  a.text('信封是生命，菱形是墨。两张底片加一封生命。按住下再跳可穿过薄屋檐。',640,548,17,'#bbd6d4')
   button(a,ui,0,640,591,202,47,'solid')
   footer(a,ui);corner(a,ui)
 }
@@ -194,11 +217,65 @@ function book(a,ui){
   a.wrap(seen?d.gift+' · '+fillKeys(d.desc,ui.keys):'在「'+d.room+'」相遇。拿到回执后可以再战。',542,461,520,19,30,C.gold,'left')
   const best=s?.best[ui.book]
   if(best)a.text('再战最佳  '+best.toFixed(2)+' 秒',x,570,18,C.gold)
-  button(a,ui,0,617,560,180,50,'solid',seen?'再战一场':'尚未击败')
-  button(a,ui,1,809,560,174,50,'solid')
-  button(a,ui,2,988,560,148,50,'solid')
+  button(a,ui,0,580,560,159,50,'solid',seen?'再战一场':'尚未击败')
+  button(a,ui,1,746,560,149,50,'solid')
+  button(a,ui,2,912,560,159,50,'solid')
+  button(a,ui,3,1058,560,105,50,'solid')
+  if(available(s))drawStar(a,983,539,8+Math.sin(ui.t*3.1)*1.6,C.gold)
   corner(a,ui)
   if(!ui.input.touchMode)a.text('← →  选择人物      ↑ ↓  选择操作      再战的首领生命提升 20%',640,678,18,C.paper)
+}
+
+function relayLine(a,ui,y,rounds=null){
+  for(const [i,id] of marathon.entries()){
+    const x=246+i*113, d=cast[id]
+    const active=rounds?.length===i,done=rounds?i<rounds.length:ui.progress?.wins.includes(id)
+    if(i>0)a.line(x-72,y,x-41,y,done||active?C.gold:'#476574',2)
+    a.circle(x,y,43,active?'#66322d':done?'#244344':'#0b2130',active?C.gold:done?'#b79a6d':'#395364',active?3:1.5)
+    a.sprite(d.art,d.row*4,x,y+34,65,{alpha:active||done?1:.34})
+    if(done)drawStar(a,x+31,y-29,8,C.gold)
+    a.text(d.name,x,y+64,18,active?C.gold:done?C.paper:'#8faab6')
+    if(rounds?.[i])a.text(rounds[i].time.toFixed(2)+' 秒',x,y+91,15,C.teal)
+  }
+}
+function relayIntro(a,ui){
+  const s=ui.progress,ok=available(s)
+  a.sheet(93,59,1094,590)
+  a.brush('八将连战',640,131,59)
+  a.rhythm(640,179,292)
+  relayLine(a,ui,264)
+  if(ok){
+    a.text('带着全部招式和十封生命出发。八位首领的生命各提升 20%。',640,391,21,C.paper)
+    a.text('每轮过后选一种补给。生命和墨水带入下一场，倒下就从东哥重新开始。',640,430,19,C.grey)
+    const record=s.relayBest?'个人最佳   '+s.relayBest.toFixed(2)+' 秒':'还没有连战纪录'
+    a.text(s.gentle?'已开启轻松模式 · 多三封生命，本轮不计最佳':record+'    ·    只计交战用时',640,488,21,C.gold)
+    dual(a,ui,567)
+  }else {
+    a.brush('还差 '+(8-(s?.wins.length||0))+' 位',640,408,42,C.gold)
+    a.text('在旅途中击败全部八位首领后，就可以一口气挑战他们。',640,466,22,C.paper)
+    button(a,ui,0,640,561,247,53,'solid')
+  }
+  corner(a,ui);footer(a,ui)
+}
+function relayResult(a,ui){
+  const g=ui.game,run=g.relay,n=run.rounds.length
+  const done=n===marathon.length
+  wash(a,.69)
+  a.sheet(92,58,1096,598)
+  a.brush(done?'八将尽收':'连战告捷  ·  '+n+' / 8',640,132,55)
+  a.text('本战 '+g.fightTime.toFixed(2)+' 秒      合计 '+run.elapsed.toFixed(2)+' 秒      受伤 '+run.hits+' 次      回锋命中 '+run.replies+' 次',640,196,21,C.gold)
+  relayLine(a,ui,285,run.rounds)
+  if(done){
+    const result=run.assisted?'轻松模式 · 不计入个人最佳':run.record?(run.previous?'刷新纪录 · 快了 '+(run.previous-ui.progress.relayBest).toFixed(2)+' 秒':'首次全胜 · 已记入个人最佳'):'个人最佳   '+ui.progress.relayBest.toFixed(2)+' 秒'
+    a.brush(result,640,449,37,C.teal)
+    a.text('小王说他一个人来的。你问问桌上的八张回执。',640,500,20,C.paper)
+    for(let i=0;i<3;i++)button(a,ui,i,382+i*258,579,228,54,'solid')
+  }else{
+    a.text('下一战  ·  '+cast[marathon[n]].name+'      生命 '+g.p.hp+' / '+hpCap(g.save)+'      墨水 '+g.p.ink+' / 9',640,448,23,C.paper)
+    a.text('选一份补给再出发。剩余的生命和墨水都能带走。',640,494,18,C.grey)
+    dual(a,ui,570)
+  }
+  footer(a,ui)
 }
 
 function mapScreen(a,ui){
@@ -206,9 +283,10 @@ function mapScreen(a,ui){
   a.sheet(65,51,1150,595)
   a.brush('夜邮城图',640,118,51)
   a.text('回执  '+count(save)+'/7      底片  '+save.film.length+'/8',1128,118,20,C.gold,'right')
-  const pos=mapPoints
+  const pos=mapPoints, next=targets(save)
+  a.text(objective(save),145,117,18,C.gold,'left','body',357)
   const link=(p,q,done=true)=>a.line(p[0],p[1],q[0],q[1],done?'#cdab71':'#46606b',3)
-  for(let i=0;i<pos.length;i++){
+  for(let i=0;i<3;i++){
     const row=pos[i]
     row.forEach((point,j)=>{
       if(j)link(row[j-1],point,save.seen.includes(mapLines[i][j]))
@@ -217,19 +295,22 @@ function mapScreen(a,ui){
   }
   a.save()
   a.c.setLineDash([5,9])
-  link([228,337],[228,279],save.seen.includes('fans'))
-  link([228,279],[1053,279],save.seen.includes('fans')&&save.seen.includes('tide'))
-  link([1053,279],[1053,337],save.seen.includes('tide'))
+  const extra=[pos[1][2],...pos[3],pos[2][2]]
+  const branch=['fans',...mapLines[3],'tide']
+  for(let i=1;i<extra.length;i++){
+    const done=save.seen.includes(branch[i])&&save.seen.includes(branch[i-1])
+    link(extra[i-1],extra[i],done)
+  }
   a.restore()
-  a.rect(589,263,100,31,4,'#102535')
-  a.text('暗渠捷径',640,279,16,'#aec3c5')
-  for(let i=0;i<3;i++){
+  for(let i=0;i<mapLines.length;i++){
     mapLines[i].forEach((id,j)=>{
       const r=rooms[id],[x,y]=pos[i][j],at=id===g.room.id,done=save.seen.includes(id),idx=route.indexOf(id),active=idx===ui.cell
-      const tint=active?C.gold:done?'#6fcfc0':'#526977'
-      a.rect(x-65,y-24,130,48,5,at?'#266054':'#0b1d2b',tint,active?3:1.5)
+      const tint=active?C.gold:r.side?(done?'#ddb7ff':'#8866a3'):done?'#6fcfc0':'#526977'
+      a.rect(x-65,y-24,130,48,5,at?'#266054':r.side?'#251d37':'#0b1d2b',tint,active?3:1.5)
       a.text(r.name,x,y,19,active?C.gold:done?C.paper:'#91a5ae')
       if(at)drawStar(a,x,y-32,10,C.gold)
+      if(next.includes(id))a.draw([x-11,y-34,x+11,y-34,x,y-23],C.gold)
+      if(r.side&&sideDone(save,id))drawStar(a,x+54,y+21,9,'#f4c4ff')
       if(r.boss>=0)a.diamond(x+52,y+22,6,save.wins.includes(r.boss)?C.gold:'#8d3842',tint,1)
       if(r.photo&&save.film.includes(r.photo[0]))a.diamond(x-51,y-22,5,'#dda6fd')
       ui.area(x-66,y-25,132,50,()=>{if(ui.cell===idx)ui.travel();else{ui.cell=idx;ui.sound('nav')}})
@@ -237,13 +318,15 @@ function mapScreen(a,ui){
   }
   const dest=rooms[route[ui.cell]],here=dest.id===g.room.id
   const possible=save.seen.includes(dest.id)&&(dest.boss<0||g.has(dest.boss))&&!g.boss
-  const text=here?'当前位置 · '+goal(save,dest):dest.name+'  '+(dest.boss>=0?'· '+cast[dest.boss].name:'')+
+  const text=here?'当前位置 · '+goal(save,dest):dest.name+'  '+(dest.side?'· '+goal(save,dest):dest.boss>=0?'· '+cast[dest.boss].name:'')+
     (possible?'    可传送':'    暂不可传送')
   a.text(text,640,542,22,C.paper)
-  a.text('◆ 回执      ◆ 底片',158,600,17,C.grey,'left')
-  a.diamond(167,600,6,C.gold);a.diamond(244,600,6,'#dda6fd')
-  a.rect(490,574,300,46,6,'#ebc482')
-  a.text(here?'继续历险':'传送至此',640,597,21,C.ink)
+  a.diamond(147,600,6,C.gold);a.diamond(231,600,6,'#dda6fd')
+  a.text('回执',163,600,17,C.grey,'left');a.text('底片',247,600,17,C.grey,'left')
+  a.rect(310,591,18,18,4,'#251d37','#ddb7ff',1.5)
+  a.text('镜中支线',339,600,17,'#e0c6ff','left')
+  a.rect(490,574,300,46,6,here||possible?'#ebc482':'#344a5b')
+  a.text(here?'继续历险':possible?'传送至此':'尚不可传送',640,597,21,here||possible?C.ink:'#afcad1')
   ui.area(490,574,300,46,()=>ui.travel())
   a.text('已探索 '+save.seen.length+' / '+route.length,1117,600,18,C.grey,'right')
   corner(a,ui);footer(a,ui)
@@ -297,7 +380,7 @@ function dual(a,ui,y=535,labels=null) {
   for(let i=0;i<2;i++)button(a,ui,i,495+i*290,y,261,57,'solid',labels?.[i])
 }
 function resultScreen(a,ui) {
-  const g=ui.game, s=g.save,id=g.room.boss,d=cast[id]
+  const g=ui.game, s=g.save,id=g.boss?.id??g.room.boss,d=fighter(id)
   if(g.mode==='note'){
     wash(a,.59)
     a.sheet(229,201,822,338)
@@ -311,10 +394,13 @@ function resultScreen(a,ui) {
   }else if(g.mode==='gift'){
     wash(a,.63)
     a.sheet(174,118,932,486)
-    a.text(id===7?'最后一份原图':'收回第 '+count(s)+' 张回执',641,177,23,d.color)
+    a.text(id===8?'镜中支线 · 挑战完成':id===7?'最后一份原图':'收回第 '+count(s)+' 张回执',641,177,23,d.color)
     a.rhythm(640,216,211)
     a.glow(358,369,174,d.color,.18)
-    a.sprite(d.art,d.row*4+3,355,456,186)
+    if(id===8){
+      a.sprite('moods',0,297,416,163,{rot:-.19})
+      a.sprite('moods',1,400,445,168,{rot:.14,flip:true})
+    }else a.sprite(d.art,d.row*4+3,355,456,186)
     a.brush(d.name,356,503,37,d.color)
     a.wrap('「'+d.out+'」',516,281,505,24,35,C.paper,'left')
     a.brush(d.gift,515,400,48,C.gold,'left')
@@ -325,11 +411,12 @@ function resultScreen(a,ui) {
     a.sheet(215,73,850,570)
     a.sprite('moods',1,640,285,179)
     a.brush('小王已掉线',640,335,62)
-    a.text('掉线 '+s.deaths+' 次    ·    '+g.room.name,640,392,20,C.gold)
+    a.text(g.relay?'连战第 '+(g.relay.rounds.length+1)+' 关    ·    '+d.name+'    ·    已用 '+(g.relay.elapsed+g.fightTime).toFixed(2)+' 秒':'掉线 '+s.deaths+' 次    ·    '+g.room.name,640,392,20,C.gold)
     a.wrap(d?.clue||'从最近的邮筒再出发。走到边缘再跳，空中还可以冲刺。',640,446,744,21,32,'#d6f0ef')
     dual(a,ui,536)
-    a.text('需要帮忙时，可在暂停设置里开启轻松模式。',640,598,17,C.grey)
+    a.text(g.relay?'本轮结束。重新开打将从东哥开始。':'需要帮忙时，可在暂停设置里开启轻松模式。',640,598,17,C.grey)
   }else if(g.mode==='result'){
+    if(g.relay){relayResult(a,ui);return}
     wash(a,.71)
     a.sheet(218,106,844,489)
     a.brush('再战告捷',640,181,54)
@@ -378,7 +465,17 @@ export function render(a,ui){
   else {
     base(a,ui)
     if(ui.pane==='settings')settings(a,ui)
+    if(ui.pane==='files'||ui.pane==='replace')files(a,ui)
     if(ui.pane==='book')book(a,ui)
+    if(ui.pane==='relay')relayIntro(a,ui)
+    if(ui.pane==='resetRun'||ui.pane==='exitRun'){
+      const exit=ui.pane==='exitRun'
+      a.sheet(217,162,846,401)
+      a.brush(exit?'退出连战':'重新连战',640,251,54)
+      a.rhythm(640,312,264)
+      a.text(exit?'回到回执簿将结束本轮，保留之前的最佳用时。':'重新开打会结束本轮，从第一关东哥开始。',640,371,23)
+      dual(a,ui,474)
+    }
     if(ui.pane==='album')album(a,ui,button,corner)
     if(ui.pane==='guide')guide(a,ui)
     if(ui.pane==='map')mapScreen(a,ui)
@@ -387,7 +484,7 @@ export function render(a,ui){
       a.sheet(217,162,846,401)
       a.brush('重新启程',640,251,54)
       a.rhythm(640,312,264)
-      a.text('新旅程会替换本机的故事进度、回执与再战纪录。',640,371,23)
+      a.text('当前进度将存为本机备份，替换上一份备份。随后从头启程。',640,371,21)
       dual(a,ui,474)
     }
   }

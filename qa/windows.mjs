@@ -2,11 +2,13 @@ import { _electron as electron } from 'playwright'
 import { strict as assert } from 'node:assert'
 import { mkdir, mkdtemp, writeFile, readFile } from 'node:fs/promises'
 import { TITLE } from '../src/core.js'
+import { rooms } from '../src/world.js'
 import { resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { journey } from './journey.mjs'
 import { loadReplay } from './playback.mjs'
+import { unpack } from '../src/saves.js'
 const zip=resolve('release',TITLE+'-Windows-x64.zip')
 await mkdir('work',{recursive:true})
 const tmp=await mkdtemp(resolve('work','wincheck-'))
@@ -93,20 +95,30 @@ for(let pass=0;pass<2;pass++){
   const app=await electron.launch({executablePath,args:['--start-hidden','--user-data-dir='+resolve(tmp,'photos')],timeout:20000})
   try{
     const page=await app.firstWindow()
+    // Start intercepting before reload so that a hidden native chooser never
+    // races the key event that triggered it. Assign only the test archive.
+    let picker
+    page.on('filechooser',chooser=>{picker=chooser})
     page.on('pageerror',e=>result.errors.push(e.message))
     page.on('request',r=>{if(/^https?:/.test(r.url()))result.unexpected.push(r.url().slice(0,40))})
     await page.waitForSelector('canvas[data-ready]')
-    await app.evaluate(({session},path)=>{
+    await app.evaluate(({session,BrowserWindow},path)=>{
       const s=session.defaultSession
+      BrowserWindow.getAllWindows()[0].webContents.beginFrameSubscription(false,()=>{})
+      globalThis.downloads=[]
       s.setDownloadPath(path)
       s.on('will-download',(_,item)=>{
-        item.setSavePath(path+'/native-photo.png')
-        item.once('done',(_,state)=>{globalThis.nativeDownload=state})
+        const save=item.getFilename().endsWith('.json')
+        globalThis.downloads.push(item.getFilename())
+        item.setSavePath(path+(save?'/native-save.json':'/native-photo.png'))
+        item.once('done',(_,state)=>{globalThis[save?'saveDownload':'nativeDownload']=state})
       })
     },tmp)
     const run=journey()
-    await loadReplay(page,null,run)
-    await page.evaluate(()=>window.playRange([0,447]))
+    // Release every movement key when the recording hands over to the
+    // live keyboard. Otherwise a held right arrow masks menu navigation.
+    await loadReplay(page,null,{events:run.events.filter(([n])=>n<447),frames:447})
+    await page.evaluate(()=>window.playRange([0,449]))
     const press=async code=>{
       await page.keyboard.press(code)
       await page.evaluate(()=>{for(let i=0;i<17;i++)window.drawNext()})
@@ -118,17 +130,52 @@ for(let pass=0;pass<2;pass++){
     await press('Enter')
     assert.match(await read(),/album 换个表情/)
     await press('ArrowDown')
+    assert.match(await read(),/album 保存照片/)
     await press('Enter')
-    for(let i=0;i<50;i++){
+    for(let i=0;i<120;i++){
       if(await app.evaluate(()=>globalThis.nativeDownload))break
       // Keep the renderer delivering idle canvas encoding callbacks while the PNG is pending.
       await page.evaluate(()=>window.drawNext())
       await page.waitForTimeout(100)
     }
     result.photo=await app.evaluate(()=>globalThis.nativeDownload)
+    if(!result.photo)console.log('Download did not complete',await read(),result.errors,await app.evaluate(()=>globalThis.downloads))
     assert.equal(result.photo,'completed')
     const png=await readFile(resolve(tmp,'native-photo.png'))
     assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1920,1080])
+    await press('Escape')
+    assert.match(await read(),/pause 合照底片/)
+    await press('ArrowUp');await press('Enter')
+    assert.match(await read(),/settings 操作方案/)
+    await press('ArrowUp');await press('ArrowUp');await press('Enter')
+    assert.match(await read(),/files 导出存档/)
+    await press('Enter')
+    for(let i=0;i<120&&!await app.evaluate(()=>globalThis.saveDownload);i++)await page.waitForTimeout(90)
+    assert.equal(await app.evaluate(()=>globalThis.saveDownload),'completed')
+    const nativeFile=resolve(tmp,'native-save.json')
+    const nativeSave=unpack(await readFile(nativeFile,'utf8'))
+    assert.deepEqual(nativeSave.film,[0])
+    result.exportFilm=nativeSave.film
+    const input=process.argv[2]?resolve(process.argv[2]):nativeFile
+    const other=unpack(await readFile(input,'utf8'))
+    assert.ok(other)
+    await press('ArrowRight')
+    assert.match(await read(),/files 导入存档/)
+    await press('Enter')
+    for(let i=0;i<60&&!picker;i++)await page.waitForTimeout(90)
+    assert.ok(picker,await read())
+    await picker.setFiles(input)
+    await page.waitForTimeout(130)
+    await page.evaluate(()=>{for(let i=0;i<19;i++)window.drawNext()})
+    assert.match(await read(),/replace 保留当前/)
+    await press('ArrowRight');await press('Enter')
+    assert.match(await read(),/home 继续历险/)
+    const current=await page.evaluate(()=>JSON.parse(localStorage.getItem('midnight-mail/save-v1')))
+    assert.deepEqual(current,other)
+    result.imported={from:process.argv[2]?'external':'native',point:current.point,film:current.film}
+    await press('Enter')
+    assert.ok((await read()).startsWith(rooms[current.at].name))
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('midnight-mail/previous-v1')).film),nativeSave.film)
   }finally{await app.close()}
 }
 assert.equal(result.errors.length+result.unexpected.length,0)

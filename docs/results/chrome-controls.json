@@ -1,6 +1,6 @@
 {
   "channel": "chrome",
-  "sha256": "ca17178176eb38dabe12e619c707f6e0feebf3e5b0be1acfc32003baff27ab2c",
+  "sha256": "d366d40710abd568d142e04480d9eb9bd52ddde524f3d155b886a3a9f5720b5d",
   "errors": [],
   "unexpected": [],
   "controls": {
@@ -18,7 +18,7 @@
       56.1,
       71.43
     ],
-    "peak": 0.3662137985229492,
+    "peak": 0.3626406192779541,
     "state": "running"
   },
   "blur": "pause 继续游戏"

@@ -42,6 +42,13 @@ export function fight(g,f) {
     else aim(b.x-120)
     return a
   }
+  if(b.id===8&&b.streak===3){
+    aim(b.x)
+    if(p.ink>=3&&!p.cool&&!p.dash)a.cast=true
+    else if(canDash)a.dash=true
+    else if(p.floor||p.vy<-50)a.jump=true
+    return a
+  }
   if(dx>114) aim(b.x)
   else if(p.face*d<0)aim(b.x)
   if(dx<=161){

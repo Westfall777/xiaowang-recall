@@ -13,24 +13,40 @@ import { rooms } from '../src/world.js'
 
 const file='release/'+TITLE+'.html',url=pathToFileURL(file)
 const hash=createHash('sha256').update(await readFile(file)).digest('hex')
-const out='work/preview'
+const out='work/preview-110'
 const movie='release/小王历险记-实机预览.mp4'
 await mkdir(out,{recursive:true})
+const timeline=[],cues=[],foley=[]
+const run=journey({detour:true,onSound:(n,k)=>foley.push([n,k])})
+assert.equal(run.mode,'end')
+assert.ok(run.save.stamps.mirror)
+// Mark shots by room and action. Changing traversal speed must not film a
+// different encounter, spoil an ending, or cut a wind-up before impact.
+const at=(id,state='play',after=-1)=>{
+  const found=run.modeLog.find(([n,,key])=>n>after&&key.startsWith(id+'/'+state+'/'))
+  assert.ok(found,id+' / '+state)
+  return found[0]
+}
+const scene=(room,shift,length)=>[room,at(room)+shift,length]
+const reveal=at('sun','announce')+9
+const mirror=at('mirror','play',at('mirror','announce'))
+const stop=at('sun','gift')-140
 const steps=[
-  ['intro',21,228],
-  ['pier',154,156],['east',703,144],['court',1319,54],['bamboo',1638,100],
-  ['dog',2172,128],['tang',4082,106],['king',5880,146],['chen',8060,134],
-  ['tide',8884,90],['sea',9770,120],['climb',11061,84],['owl',11810,134],
-  ['sky',13178,108],['entrance',13898,104],['sun',13937,166],['sun',15122,164],
-  ['cliffhanger',15286,94],['home',8,166]
+  ['intro',21,226],
+  scene('pier',55,162),scene('east',16,150),scene('court',9,50),scene('bamboo',269,104),
+  scene('dog',47,118),scene('fans',68,100),scene('drums',39,214),
+  scene('kite',149,130),['mirror',mirror+52,186],
+  scene('tang',20,130),scene('king',40,152),scene('chen',166,132),
+  scene('tide',90,104),scene('sea',186,134),scene('climb',60,104),scene('owl',181,136),
+  scene('sky',149,128),['entrance',reveal,104],scene('sun',115,174),['sun',stop-196,196],
+  ['cliffhanger',stop,98],['home',8,168]
 ]
 const total=steps.reduce((sum,row)=>sum+row[2],0)
 const duration=total/60
-const timeline=[],cues=[],foley=[]
-const run=journey({onSound:(n,k)=>foley.push([n,k])})
-assert.equal(run.mode,'end')
+assert.ok(duration<56&&steps.every(([,start,len])=>start>=0&&len%2===0))
 let frame=0
-const browser=await chromium.launch({channel:process.env.PW_CHANNEL||'chrome',args:['--mute-audio']})
+const cached=process.argv.includes('--encode-only')
+const browser=cached?null:await chromium.launch({channel:process.env.PW_CHANNEL||'chrome',args:['--mute-audio']})
 async function makePage(data){
   const p=await browser.newPage({viewport:{width:1280,height:720}})
   p.on('pageerror',e=>{throw e})
@@ -85,9 +101,15 @@ async function renderEffects(){
   await writeFile(out+'/effects.pcm',Buffer.from(b64,'base64'))
   await page.close()
 }
-try{
+if(cached){
+  const prior=JSON.parse(await readFile(out+'/timeline.json','utf8'))
+  assert.equal(hash,prior.hash);assert.equal(prior.duration,duration)
+  assert.deepEqual(steps,prior.timeline.map(s=>[s.name,s.from,s.len]))
+  frame=prior.frame
+  timeline.push(...prior.timeline);cues.push(...prior.cues)
+}else try{
   let cursor=0
-  const main=await makePage({...run,frames:15286,events:run.events.filter(([n])=>n<15286)})
+  const main=await makePage({...run,frames:stop,events:run.events.filter(([n])=>n<stop)})
   for(const [name,from,len] of steps){
     const start=frame/30
     const row={start,name,from,len,first:frame}
@@ -139,12 +161,19 @@ try{
 execFileSync('ffmpeg',[
   '-v','error','-y','-framerate','30','-start_number','0','-i',out+'/%05d.jpg',
   '-i','assets/audio/duel.mp3','-f','s16le','-ar','48000','-ac','1','-i',out+'/effects.pcm',
+  '-i','assets/audio/press.mp3',
   '-filter_complex',
   '[0:v]scale=1280:720:in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,fade=in:st=0:d=0.16,fade=out:st='+(duration-.63)+':d=0.6[v];'+
-  '[1:a]volume=0.97,afade=in:d=0.11,afade=out:st='+(duration-1.9)+':d=1.85[b];'+
-  '[2:a]volume=1.15,pan=stereo|c0=c0|c1=c0[f];[b][f]amix=inputs=2:duration=shortest:normalize=0,alimiter=limit=0.90:level=false:latency=true[a]',
+  '[1:a]atrim=end='+(timeline.find(s=>s.name==='entrance').start+.76)+',asetpts=PTS-STARTPTS,volume=0.97,afade=in:d=0.11[duel];'+
+  '[3:a]asetpts=PTS-STARTPTS,volume=.93[press];'+
+  '[duel][press]acrossfade=d=1.52:c1=qsin:c2=qsin,atrim=duration='+duration+',afade=out:st='+(duration-1.9)+':d=1.85[b];'+
+  '[2:a]volume=1.15,pan=stereo|c0=c0|c1=c0[f];[f][b]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.90:level=false:latency=true[a]',
   '-map','[v]','-map','[a]','-t',duration.toFixed(5),'-c:v','libx264','-threads','6','-crf','18','-preset','medium',
   '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
   '-c:a','aac','-b:a','192k','-metadata','title='+TITLE,'-movflags','+faststart',movie
 ],{stdio:'inherit'})
+const metadata=JSON.parse(execFileSync('ffprobe',['-v','error','-of','json','-show_entries','stream=codec_type,duration,nb_frames',movie],{encoding:'utf8'}))
+assert.equal(metadata.streams.length,2)
+assert.equal(Number(metadata.streams.find(s=>s.codec_type==='video').nb_frames),frame)
+for(const stream of metadata.streams)assert.ok(Math.abs(Number(stream.duration)-duration)<.04,JSON.stringify(stream))
 console.log(movie,frame,'frames,',duration,'seconds,',cues.length,'sound cues')

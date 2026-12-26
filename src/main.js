@@ -4,7 +4,7 @@ import { Sound } from './audio.js'
 import { Paint } from './paint.js'
 import { Controller } from './controller.js'
 import { render } from './menus.js'
-import { downloadPhoto } from './photos.js'
+import { downloadPhoto,downloadRun } from './photos.js'
 
 const canvas=document.querySelector('canvas')
 const loading=document.querySelector('#load')
@@ -24,6 +24,7 @@ async function boot(){
   const paint=new Paint(canvas.getContext('2d',{alpha:false}),art)
   const ui=new Controller()
   ui.download=(n,mood)=>downloadPhoto(art,n,mood)
+  ui.downloadRun=run=>downloadRun(art,run)
   ui.audio=new Sound(data.sounds,ui.options)
   ui.fullscreen=async()=>{
     try {

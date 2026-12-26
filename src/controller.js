@@ -2,17 +2,16 @@ import { DT,clamp } from './core.js'
 import { Game,fresh,restore } from './game.js'
 import { cast,intro,endings } from './cast.js'
 import { hpCap,rooms,mapNeighbor,route } from './world.js'
-import { unlocked,initialPose } from './photos.js'
+import { unlocked,initialPose,photoCount } from './photos.js'
+import { marathon,available,newRun,finishRound,supply } from './relay.js'
 
-const STORE='midnight-mail/save-v1', OPTIONS='midnight-mail/preferences-v1'
-function load(id) {
-  if(typeof window==='undefined')return null
-  try{return JSON.parse(localStorage.getItem(id))}catch{return null}
-}
+import { STORE, OPTIONS, BACKUP, load, importSave, exportSave } from './saves.js'
 const wrap=(n,b)=>(n+b)%b
 export class Controller {
   constructor() {
     this.progress=restore(load(STORE))
+    this.backup=restore(load(BACKUP))
+    this.incoming=null
     const prefs=load(OPTIONS)||{}
     this.options={
       alt:!!prefs.alt,music:clamp(Number(prefs.music??7),0,10),fx:clamp(Number(prefs.fx??8),0,10),
@@ -35,16 +34,26 @@ export class Controller {
     switch(this.pane) {
       case 'home':return s?['继续历险','回执簿','招式手册','游戏设置','重新启程']:['开始历险','回执簿','招式手册','游戏设置']
       case 'pause':return ['继续游戏',...(g?.practice?[]:['夜邮城图']),'招式手册','游戏设置',
-        ...(g?.practice?[]:['合照底片']),g.boss?'重试本战':'重回存档点',
+        ...(g?.practice?[]:['合照底片']),g.relay?'重新连战':g.boss?'重试本战':'重回存档点',
         ...(g.boss&&!g.practice?['退回上一站']:[]),g.practice?'返回回执簿':'回到标题']
-      case 'settings':return ['操作方案','音乐音量','音效音量','画面震动','路上提示','轻松模式','全屏切换','返回']
+      case 'settings':return ['操作方案','音乐音量','音效音量','画面震动','路上提示','轻松模式','全屏切换','存档管理','返回']
+      case 'files':return ['导出存档','导入存档','恢复备份','返回']
+      case 'replace':return ['保留当前','使用此存档']
       case 'reset':return ['保留旧进度','重新启程']
       case 'end':return ['回到标题','合照底片','打开回执簿']
       case 'guide':return ['返回']
-      case 'book':return ['再战一场','合照底片','返回']
+      case 'book':return ['再战一场','合照底片','八将连战','返回']
+      case 'relay':return available(s)?['开始连战','返回回执簿']:['返回回执簿']
+      case 'resetRun':return ['继续连战','重新开打']
+      case 'exitRun':return ['继续连战','返回回执簿']
       case 'album':return unlocked(s,this.shot)?['换个表情','保存照片']:['下一张','返回']
       case 'map':return []
       case '':
+        if(g?.relay){
+          if(g.mode==='lost')return ['重新开打','返回回执簿']
+          if(g.mode==='result')return g.relay.rounds.length===marathon.length?
+            ['再来一轮','返回回执簿','保存战报']:['补三封生命','补满墨水']
+        }
         if(g?.mode==='lost')return ['再来一次',g.practice?'返回回执簿':g.boss?'退回上一站':'回到标题']
         if(g?.mode==='choice')return ['撤回原图','发给所有人']
         if(g?.mode==='result')return ['再战一场','返回回执簿']
@@ -53,8 +62,31 @@ export class Controller {
   }
   message(text) {this.toastText=text;this.toastTime=1.8}
   write(key,payload) {
-    try {localStorage.setItem(key,JSON.stringify(payload))}
-    catch {this.storageOK=false}
+    try {localStorage.setItem(key,JSON.stringify(payload));return true}
+    catch {this.storageOK=false;return false}
+  }
+  keepPrevious(){
+    if(!this.progress)return true
+    const copy=restore(this.progress)
+    if(this.write(BACKUP,copy)===false){
+      this.message('备份写入失败，当前进度已保留。');return false
+    }
+    this.backup=copy
+    return true
+  }
+  checkSave(incoming){
+    if(this.pane!=='files'||!incoming)return
+    this.incoming=incoming;this.show('replace')
+  }
+  useSave(){
+    if(!this.incoming||!this.keepPrevious())return
+    if(this.write(STORE,this.incoming)===false){
+      this.message('写入失败，当前进度已保留。');return
+    }
+    this.progress=this.incoming;this.incoming=null;this.game=null
+    this.options.gentle=this.progress.gentle
+    this.show('home')
+    this.message('已载入 · '+rooms[this.progress.at].name)
   }
   store(s) {
     this.progress=s
@@ -73,10 +105,15 @@ export class Controller {
       this.game=null;this.letter=0;this.show('intro')
     }else this.play(this.progress)
   }
-  play(save,id=-1) {
-    this.game=new Game(save,{save:s=>this.store(s),sound:k=>this.sound(k),practice:id})
+  play(save,id=-1,relay=null) {
+    this.game=new Game(save,{save:s=>this.store(s),sound:k=>this.sound(k),practice:id,relay})
     this.lastMode=this.game.mode
     this.show('')
+  }
+  playRound(run=newRun(this.progress)){
+    if(!available(this.progress))return
+    const id=marathon[run.rounds.length]
+    if(id!==undefined)this.play(this.progress,id,run)
   }
   rematch(){
     if(!this.progress?.wins.includes(this.book)){
@@ -108,17 +145,19 @@ export class Controller {
       }
     }
     if(k===6)this.fullscreen()
-    if(k===7){this.back();return}
+    if(k===7){this.show('files');return}
+    if(k===8){this.back();return}
     this.audio.setVolume()
     this.write(OPTIONS,o)
     this.sound('nav')
   }
   openBook(){
+    const fromRelay=this.game?.relay||this.pane==='relay'
     this.game=null
-    this.show('book')
+    this.show('book',fromRelay?2:0)
   }
   selectPhoto(n) {
-    this.shot=wrap(n,9)
+    this.shot=wrap(n,photoCount(this.progress))
     this.mood=initialPose(this.shot)
     this.sel=0
     this.sound('page')
@@ -127,7 +166,8 @@ export class Controller {
     this.albumOrigin=this.pane
     this.albumChoice=this.sel
     this.show('album')
-    this.selectPhoto(unlocked(this.progress,8)?8:this.progress?.film.at(-1)??0)
+    const mirror=this.progress?.at==='mirror'&&photoCount(this.progress)===10
+    this.selectPhoto(mirror?9:unlocked(this.progress,8)?8:this.progress?.film.at(-1)??0)
   }
   map() {
     const r=this.game.room
@@ -156,6 +196,11 @@ export class Controller {
     const p=this.pane
     if(p==='home')return
     if(p==='album')this.show(this.albumOrigin,this.albumChoice)
+    else if(p==='files')this.show('settings',7)
+    else if(p==='replace'){this.incoming=null;this.show('files')}
+    else if(p==='relay')this.openBook()
+    else if(p==='resetRun')this.show('pause',3)
+    else if(p==='exitRun')this.show('')
     else if(p==='settings'||p==='guide'||p==='map')this.show(this.origin)
     else if(p==='pause')this.show('')
     else if(p==='book'||p==='reset')this.show('home')
@@ -164,6 +209,9 @@ export class Controller {
     else if(p==='') {
       const g=this.game
       if(['note','gift'].includes(g.mode)){this.advance();return}
+      if(g.mode==='result'&&g.relay&&g.relay.rounds.length<marathon.length){
+        this.show('exitRun');return
+      }
       if(g.mode==='result'||g.practice&&g.mode==='lost')this.openBook()
       else if(g.mode==='choice')this.returnHome()
       else if(g.mode==='lost'){if(g.boss)g.retreat();else this.returnHome()}
@@ -187,6 +235,11 @@ export class Controller {
     if(!g||g.mode===this.lastMode)return
     this.lastMode=g.mode;this.age=0;this.sel=0;this.areas=[]
     if(g.mode==='result'){
+      if(g.relay){
+        if(finishRound(g,this.progress))this.store(this.progress)
+        if(g.p.hp===hpCap(g.save)&&g.p.ink<9&&g.relay.rounds.length<marathon.length)this.sel=1
+        return
+      }
       const best=this.progress.best
       if(!g.assisted){
         best[g.replay]=Math.min(best[g.replay]??Infinity,Number(g.fightTime.toFixed(2)))
@@ -209,11 +262,35 @@ export class Controller {
     switch(item){
       case '开始历险':this.start(true);break
       case '继续历险':this.start();break
+      case '导出存档':
+        if(!this.progress){this.message('开始历险后就能导出进度。');break}
+        try{exportSave(this.progress);this.message('已生成存档文件 · 请保留下载的 JSON')}
+        catch{this.message('当前浏览器无法保存文件。')}
+        break
+      case '导入存档':
+        importSave().then(s=>this.checkSave(s)).catch(()=>this.message('没有读到有效存档，当前进度已保留。'))
+        break
+      case '恢复备份':
+        if(this.backup)this.checkSave(this.backup)
+        else this.message('还没有可恢复的上一次进度。')
+        break
+      case '保留当前':this.back();break
+      case '使用此存档':this.useSave();break
       case '重新启程':
-        if(this.pane==='reset')this.start(true)
+        if(this.pane==='reset'){if(this.keepPrevious())this.start(true)}
         else this.show('reset')
         break
       case '回执簿':case '打开回执簿':case '返回回执簿':this.openBook();break
+      case '八将连战':this.show('relay');break
+      case '开始连战':case '再来一轮':case '重新开打':this.playRound();break
+      case '重新连战':this.show('resetRun');break
+      case '继续连战':this.show('');break
+      case '补三封生命':case '补满墨水':
+        supply(g,which);this.playRound(g.relay);break
+      case '保存战报':
+        this.downloadRun(g.relay).then(()=>this.message('已生成连战战报 · 在下载中查看'))
+          .catch(()=>this.message('当前窗口无法保存，可截屏留念。'))
+        break
       case '合照底片':this.openAlbum();break
       case '下一张':this.selectPhoto(this.shot+1);break
       case '换个表情':this.mood=(this.mood+1)%4;this.sound('photo');break

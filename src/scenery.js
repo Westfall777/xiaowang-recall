@@ -1,9 +1,12 @@
 import { W,H,clamp,rng } from './core.js'
 import { C,drawStar } from './paint.js'
 import { cast } from './cast.js'
-import { sealed,count,rooms } from './world.js'
+import { sealed,count,rooms,mirrorReady,sideDone } from './world.js'
 
 export const palettes={
+  mirror:['#a487ff','#fff0d1','#120c2c',0],
+  drums:['#ff944e','#ffe794','#241022',1],
+  kite:['#59cfc2','#ffdeb5','#092237',2],
   stamp:['#ffac48','#fff0aa','#2b1015',1],
   royal:['#50b88e','#ffcf83','#091b19',2],
   court:['#8ddace','#f8deac','#051b2e',0],
@@ -41,7 +44,7 @@ export function vista(a,g,t){
   const x=-(r.width>W?17+205*cam.x/(r.width-W):dw/2)
   const y=tall?-(10+168*cam.y/(r.height-H)):-dh/2
   a.full(r.art,x,y,W+dw,H+dh)
-  if(r.boss>=0) {
+  if(r.boss>=0||g.boss) {
     a.box(0,0,W,H,shade+'29')
     if(g.boss?.phase>0) a.box(0,0,W,H,g.boss.phase===2?'#b0142836':'#59154721')
   }
@@ -87,7 +90,7 @@ export function vista(a,g,t){
     c.restore()
   }
   // Mail wires are a separate parallax layer. Do not obscure player space.
-  if(r.width>W&&!tall&&r.art!=='post') {
+  if(r.width>W&&!tall&&r.art!=='post'&&!r.side) {
     const c=a.c
     c.save();c.translate(-(cam.x*.68)%694,0)
     for(let i=0;i<4;i++){
@@ -157,7 +160,8 @@ export function street(a,g,t){
     if(f.hard&&f.w>470) {
       for(let u=f.x+82;u<f.x+f.w-42;u+=340){
         if(!visible(u,f.y)||r.letters.some(([x])=>Math.abs(x-u)<110)||r.chests.some(([x])=>Math.abs(x-u)<125)||r.lanterns.some(x=>Math.abs(x-u)<155)||r.id==='court')continue
-        if(r.boss>=0&&u>150&&u<W-150)continue
+        if((r.boss>=0||r.id==='mirror')&&u>150&&u<W-150)continue
+        if(r.senders?.some(x=>Math.abs(x-u)<115))continue
         a.sprite('props',1,u,f.y+1,r.boss>=0?173:124,{alpha:.89})
         a.glow(u+18,f.y-(r.boss>=0?111:78),68,'#ffae54',.33)
       }
@@ -190,19 +194,61 @@ export function street(a,g,t){
   }
   for(const gate of r.doors){
     const [x,y,id,name]=gate,locked=sealed(g.save,gate),large=gate[4]==='seals'
-    const h=large?149:180
+    const side=gate[4]==='side'
+    const h=side?134:gate[4]==='seen'?121:large?149:180
     if(!visible(x,y))continue
-    a.glow(x,y-h*.46,h,locked?'#d54941':mist,.32)
+    a.glow(x,y-h*.46,h,side?'#c67bff':locked?'#d54941':mist,side?.62:.32)
     a.sprite('props',locked?4:3,x,y+1,h)
     const label=large?'天门  '+count(g.save)+'/7':name
-    a.rect(x-80,y-h-52,160,39,4,'#061421e6','#daa766',1.5)
+    a.rect(x-80,y-h-52,160,39,4,side?'#241344f5':'#061421e6',side?'#d6a5ff':'#daa766',1.5)
     a.brush(label,x,y-h-32,27,locked?'#fca88c':C.paper)
-    if(!locked)a.glow(x,y-h*.41,53,mist,.32+.12*Math.sin(t*3))
+    if(!locked)a.glow(x,y-h*.41,53,side?'#d483ff':mist,.32+.12*Math.sin(t*3))
+    if(side){
+      for(const f of [-1,1]){
+        a.diamond(x+f*77,y-h-32,6,sideDone(g.save,id)?C.gold:'#d6a5ff')
+        a.glow(x+f*54,y-60,69,'#912bff',.53)
+        a.line(x+f*58,y-71,x+f*58,y-6,'#f2c4ff',3)
+        a.diamond(x+f*58,y-74+Math.sin(t*4)*4,6,'#f2c4ff')
+      }
+      drawStar(a,x,y-45+Math.sin(t*3)*5,12,'#f5d6ff')
+    }
   }
-  for(const [x,y] of r.bells) {
+  for(const [i,[x,y]] of r.bells.entries()) {
     if(!visible(x,y))continue
+    const lit=!!(g.save.stamps.drums&(1<<i))
+    if(r.id==='drums')station(a,x,y,i,lit,t)
     a.glow(x,y,53,'#ffc474',.34)
     a.sprite('props',6,x,y+Math.sin(t*3)*3,80,{center:true})
+  }
+  for(const e of g.senders){
+    const {x,y,i}=e,lit=!!(g.save.stamps.kite&(1<<i))
+    if(!visible(x,y))continue
+    station(a,x,y,i,lit,t)
+    if(!lit&&e.ready){
+      c.save();c.setLineDash([11,10]);c.lineDashOffset=-t*70
+      a.line(x,y,e.tx,e.ty,'#ffdf76',2.7)
+      c.restore()
+      a.circle(x,y,37+Math.max(0,e.t)*35,null,'#ffda72',3)
+    }
+    a.glow(x,y,55,lit?'#67ffe0':'#ffb848',.62)
+    a.sprite('props',0,x,y,44,{center:true,rot:.15*Math.sin(t*3.6)})
+  }
+  if(r.id==='mirror'&&!g.boss){
+    const ready=mirrorReady(g.save)
+    a.glow(640,283,208,ready?'#c6afff':'#8e74ff',.4)
+    if(ready){
+      a.hero(4,640,388+Math.sin(t*2)*6,195,{alpha:.64,flip:g.p.face>0})
+      drawStar(a,649,257+Math.sin(t*2)*6,14,'#ffffe8')
+    }
+    for(let i=0;i<3;i++)for(const d of [-1,1]){
+      const lit=g.save.stamps[d<0?'drums':'kite']&(1<<i)
+      const x=640+d*(125+19*Math.cos((i-1)*1.38)),y=283+(i-1)*59
+      a.diamond(x,y,16,'#2b163f','#cf9cd8',2)
+      if(lit){a.glow(x,y,39,'#ffe484',.65);drawStar(a,x,y,11,C.gold)}
+      else a.diamond(x,y,5,'#956bac')
+    }
+    a.sprite('props',8,640,566+Math.cos(t*2)*7,62)
+    a.glow(640,532,58,'#eca2ff',.35)
   }
   for(const ch of g.chests)if(!ch.used&&visible(ch.x,ch.y))a.sprite('props',7,ch.x,ch.y+1,58)
   if(r.photo&&!g.save.film.includes(r.photo[0])) {
@@ -241,4 +287,18 @@ export function street(a,g,t){
     a.glow(454,286,35,glint,.31)
     a.sprite('props',5,454,292+Math.cos(t*3)*6,38,{flip:true})
   }
+}
+
+function station(a,x,y,i,lit,t){
+  const tint=lit?'#9affdf':'#ffd480'
+  a.circle(x,y,46,'#051527db',tint,2)
+  a.circle(x,y,41,null,tint,1)
+  for(const dir of [-1,1]){
+    a.line(x+dir*29,y+28,x+dir*37,y+47,'#160e20',8)
+    a.line(x+dir*29,y+28,x+dir*37,y+47,tint,3)
+  }
+  const top=y-76+Math.cos(t*3+i)*4
+  a.diamond(x,top,23,lit?'#15453f':'#431829',tint,2)
+  if(lit)drawStar(a,x,top,14,tint)
+  else a.brush('壹贰叁'[i],x,top,21,tint)
 }

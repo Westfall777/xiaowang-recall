@@ -7,11 +7,14 @@ const label={ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Esca
 const padNames={left:'←',right:'→',up:'↑',down:'↓',jump:'A',hit:'X',dash:'RT',heal:'B',cast:'Y',talk:'RB',map:'View',pause:'Start'}
 const touchNames={left:'左',right:'右',up:'上',down:'下',hit:'挥',jump:'跳',heal:'回',cast:'瞪',dash:'冲',talk:'读',map:'图',pause:'停'}
 
+const keyLabels=[standard,letter].map(scheme=>{
+  const map={...scheme,...common}
+  return Object.freeze(Object.fromEntries(actions.map(k=>[k,label[map[k]]||map[k].replace('Key','')])))
+})
 export function labels(isAlt=false,device='keyboard'){
   if(device==='touch')return touchNames
   if(device==='gamepad')return padNames
-  const map={...(isAlt?letter:standard),...common}
-  return Object.fromEntries(actions.map(k=>[k,label[map[k]]||map[k].replace('Key','')]))
+  return keyLabels[isAlt?1:0]
 }
 export const touchControls=[
   ['left',74,558,49],['right',247,558,49],['up',160,471,48],['down',160,638,48],

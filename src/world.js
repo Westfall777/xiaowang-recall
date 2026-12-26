@@ -46,8 +46,9 @@ export const rooms = {
       left:'dog',right:'tang',lanterns:[195,3280],chests:[[1120,377],[1840,Y],[2850,415]],
       foes:[[0,535,Y],[1,1180,282],[2,1760,400],[1,2550,280],[0,2850,Y],[2,3110,Y]],
       photo:[2,3200,244], thorns:[[1480,Y,185]], bells:[[940,448],[2265,402]],
-      doors:[[1788,Y,'tide','潮汐暗渠','seen']],
-      hints:[[0,1150,'飞鼓上方按 {down} + {hit} 弹起，还能再次冲刺']]
+      doors:[[1788,Y,'tide','潮汐暗渠','seen'],[1403,286,'drums','鼓楼戏台','side']],
+      hints:[[0,1150,'飞鼓上方按 {down} + {hit} 弹起，还能再次冲刺'],
+        [1150,1600,'屋脊上的紫门通向镜中支线    主路继续向右']]
     }),
   tang:ring(3,'roofs','fans','wall', [[110,436,186],[985,436,186]]),
   wall:street('宫墙叠影','garden',3620,[[0,595],[975,504],[2160,426],[3020,600]],
@@ -74,10 +75,11 @@ export const rooms = {
   tide:street('潮汐暗渠','tidal',3530,[[0,566],[1280,670],[2725,805]],
     [[700,481,168,0,60,3.4],[975,375,174,105,0,3.3],[1350,404,150],[1699,248,175],
      [2085,365,182,0,81,4.2],[2425,459,154,105,0,3.4],[2720,385,164],[3010,284,206]],{
-      left:'chen',right:'sea',lanterns:[164,3334],photo:[5,1788,202],chests:[[429,Y],[1430,404],[3110,284]],
-      doors:[[1600,Y,'fans','折扇长街','seen']],bells:[[915,473],[2289,455]],thorns:[[2806,Y,190]],
+      left:'chen',right:'sea',lanterns:[164,3334],photo:[5,1788,202],chests:[[429,Y],[1430,404],[3174,284]],
+      doors:[[1600,Y,'fans','折扇长街','seen'],[3069,284,'kite','风筝信谷','side']],bells:[[915,473],[2289,455]],thorns:[[2806,Y,190]],
       foes:[[0,490,Y],[1,803,254],[1,1250,342],[2,1874,Y],[1,2350,280],[2,2780,385],[0,3140,Y]],
-      hints:[[0,1200,'落到浮台上会一起移动    {down} + {jump} 穿过薄屋檐']]
+      hints:[[0,1200,'落到浮台上会一起移动    {down} + {jump} 穿过薄屋檐'],
+        [2790,3240,'屋脊上的紫门通向镜中支线    主路继续向右']]
     }),
   sea:ring(5,'tidal','tide','climb',[[185,424,194],[907,424,194]]),
   // The clock shaft has its own vertical camera, lower left entrance, upper right exit.
@@ -100,21 +102,41 @@ export const rooms = {
       letters:[[3619,Y,'最后一份','这张不能再印了。我怕往后再想凑齐所有人，只剩下它。']],
       hints:[[0,640,'七张回执都在。前面就是万印之主。']]
     }),
-  sun:ring(7,'tower','sky','court', [[125,430,176],[978,430,176]])
+  sun:ring(7,'tower','sky','court', [[125,430,176],[978,430,176]]),
+  // Both entrances lead to the same optional route. No receipt depends on it.
+  drums:street('鼓楼戏台','drums',2440,[[0,2440]],
+    [[516,449,213],[1093,343,246],[1710,449,213]],{
+      side:true,left:'fans',right:'mirror',lanterns:[228,2212],
+      bells:[[622,399],[1216,293],[1816,399]],
+      letters:[[906,Y,'第三声','鼓响一声，镜中人睁眼。鼓响两声，镜中人起身。第三声，镜中人问我借了五块钱。']],
+      hints:[[0,2440,'跳到鼓面上方，按 {down} + {hit} 敲响三面鼓']]
+    }),
+  mirror:street('照影台','mirror',W,[[0,W]],[[110,413,177],[993,413,177]],{
+    side:true,left:'drums',right:'kite'
+  }),
+  kite:street('风筝信谷','kite',2540,[[0,2540]],
+    [[879,397,169],[1492,397,169]],{
+      side:true,left:'mirror',right:'tide',lanterns:[214,2326],senders:[604,1268,1932],
+      letters:[[1600,Y,'退件通知','这三封信都写给了「我自己」。我们敲过每一扇门，大家都说是他的。']],
+      hints:[[0,2540,'面对飞来的金信按 {hit}    把三封信送回原处']]
+    })
 }
 
 for (const [id,r] of Object.entries(rooms)) r.id = id
 export const mapLines = [
   ['pier','east','court','sky','sun'],
   ['bamboo','dog','fans','tang','wall','king'],
-  ['lens','chen','tide','sea','climb','owl']
+  ['lens','chen','tide','sea','climb','owl'],
+  ['drums','mirror','kite']
 ]
 export const route = mapLines.flat()
+export const storyRoute = mapLines.slice(0,3).flat()
 // Keep the keyboard cursor and the drawn map in the same coordinate system.
 export const mapPoints = [
-  [[336,460],[489,460],[641,460],[795,460],[958,460]],
-  [[548,337],[388,337],[228,337],[228,211],[388,211],[548,211]],
-  [[734,337],[894,337],[1053,337],[1053,211],[894,211],[734,211]]
+  [[336,470],[489,470],[641,470],[795,470],[958,470]],
+  [[548,370],[388,370],[228,370],[228,194],[388,194],[548,194]],
+  [[734,370],[894,370],[1053,370],[1053,194],[894,194],[734,194]],
+  [[422,282],[641,282],[860,282]]
 ]
 const points=mapPoints.flat()
 export function mapNeighbor(index,dx,dy){
@@ -140,16 +162,47 @@ export const sealed = (save, gate) => gate[4]==='seals' ? count(save)<7 :
 export const count = save => save.wins.filter(id => id<7).length
 export const hpCap = save => 5 + Math.floor(save.film.length/2) + Number(save.wins.includes(4)) + (save.gentle?3:0)
 export const roomFor = i => Object.values(rooms).find(r => r.boss===i)
+export const marked = mask => (mask&1)+((mask>>1)&1)+((mask>>2)&1)
+export const mirrorReady = s => s.stamps.drums===7 && s.stamps.kite===7
+export const sideDone = (s,id) => id==='mirror'?s.stamps.mirror:s.stamps[id]===7
+// Return the first unclaimed receipt on BOTH branches, even after a shortcut.
+export function targets(s){
+  if(!s.wins.includes(0))return ['east']
+  const next=mapLines.slice(1,3).map(row=>row.find(id=>rooms[id].boss>=0&&!s.wins.includes(rooms[id].boss))).filter(Boolean)
+  return next.length?next:s.wins.includes(7)?[]:['sun']
+}
+export function objective(s) {
+  const next=targets(s)
+  if(!next.length)return s.endings.length===2?'双结局已收齐':'在天穹重选照片的去向'
+  if(next[0]==='sun')return '回归信庭，登上天门'
+  return '主线 · '+next.map(id=>rooms[id].name).join('  /  ')
+}
 export function goal(save, r) {
+  if(r.side){
+    const m=save.stamps
+    if(m.mirror)return '镜中合照已收入底片册'
+    if(mirrorReady(save))return r.id==='mirror'?'站到镜前，唤醒镜中人':(r.id==='drums'?'向右':'向左')+' · 回到照影台'
+    if(r.id==='drums'&&m.drums===7)return '向右穿过照影台，去风筝信谷'
+    if(r.id==='kite'&&m.kite===7)return '向左穿过照影台，去鼓楼戏台'
+    return '左侧鼓声 '+marked(m.drums)+'/3    右侧金信 '+marked(m.kite)+'/3'
+  }
   if(r.boss>=0 && !save.wins.includes(r.boss)) return '取回回执 · '+cast[r.boss].name
   if(r.id==='sun' && save.wins.includes(7)) return '看看最后一张照片'
   if(r.id==='sky') return '找到万印之主'
+  const next=targets(save)
   if(r.id==='court') {
     if(count(save)===7) return '二段跳上高台 · 开启天门'
-    if(save.wins.includes(4)) return '右门 · 紫藤暗巷'
-    if(save.wins.includes(6)) return '左门 · 青竹犬市'
-    return '左右门楼均可通行'
+    if(next.length===2)return '左门 · 青竹犬市      右门 · 紫藤暗巷'
+    return (mapLines[1].includes(next[0])?'左门':'右门')+' · 前往'+rooms[next[0]].name
   }
-  if(r.id==='climb') return '登上钟楼'
+  for(const row of mapLines.slice(1,3)){
+    if(!row.includes(r.id))continue
+    const dest=next.find(id=>row.includes(id))
+    if(!dest)return '本路回执已齐 · '+objective(save)
+    if(row.indexOf(dest)<row.indexOf(r.id))return '向左返回'+rooms[dest].name+' · 补回执'
+    if(r.id==='climb')return '登上钟楼'
+    return '向右前往'+rooms[dest].name+' · '+cast[rooms[dest].boss].name
+  }
+  if(save.wins.includes(0))return objective(save)
   return '前往'+rooms[r.right].name
 }

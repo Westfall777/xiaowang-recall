@@ -78,6 +78,17 @@ export const cast = [
     ]
   }
 ]
+// A reflection is a voluntary duel, never a ninth main-story receipt.
+const reflection={
+  name:'镜中小王',title:'对方正在输入',room:'照影台',color:'#e6c3ff',
+  height:139,w:39,hp:72,
+  intro:'你先出招。我保证不抄。你信吗？',
+  out:'合照？那我站哪边？算了，看起来都像我。',
+  gift:'镜中合照',desc:'打开合照底片，翻到「镜像」。这次你能同时换两张脸。',
+  clue:'镜中人会学你上一招。连中三笔后它会结镜，跳跃、冲刺或瞪眼就能打破。',
+  moves:[['rush'],['turn']]
+}
+export const fighter=id=>id===8?reflection:cast[id]
 export const intro = [
   ['小王','凌晨一点五十九分。我往群里发了个表情包。'],
   ['小王','不对。怎么是我自己的脸？！'],

@@ -1,8 +1,9 @@
-import { cast } from './cast.js'
+import { fighter } from './cast.js'
 import { W, FLOOR as Y, clamp, sign, lerp, smooth, within } from './core.js'
 
 // Timings in seconds: readable wind-up, active movement, punish window.
 export const moves = {
+  brush: ['照影横扫',.78,.27,.81],
   stamp: ['加急盖章',.83,.44,.92], stomp:['签收地震',.70,.66,.82],
   rush:  ['八百里急送',.68,.67,.85], leap:['移形换位',.51,.64,.62],
   snap:  ['看镜头',.81,.21,.79], burst:['连拍三张',.68,.42,.61],
@@ -17,11 +18,11 @@ export const moves = {
   edict: ['全城通印',.93,.66,.78], sun:['落日封缄',.83,.55,.91]
 }
 export function makeBoss(id, rematch = false) {
-  const d=cast[id]
+  const d=fighter(id)
   const hp=Math.round(d.hp*(rematch?1.2:1))
   return { id,x:920,y:Y-(d.flying?63:0), hp,max:hp,face:-1,phase:0,seq:0,
     state:'ready',timer:.55,duration:.55, move:'',frame:0,flash:0,body:false,anger:0,
-    inv:0,threat:[],contact:0,w:d.w, h:d.height*.82, age:0 }
+    inv:0,threat:[],contact:0,w:d.w, h:d.height*.82, age:0,streak:0 }
 }
 function enter(b,state,seconds,frame) {
   b.state=state
@@ -35,8 +36,14 @@ const jumps=new Set(['leap','stomp','stamp','dive'])
 const shiftLines=['「多印一份，谁会知道？」','「这一次，轮到你来选。」']
 const playerX = g => clamp(g.p.x,85,W-85)
 function prepare(g,b) {
-  const d=cast[b.id], seq=d.moves[b.phase]
+  const d=fighter(b.id), seq=d.moves[b.phase]
   b.move=seq[b.seq++ % seq.length]
+  if(b.id===8){
+    // Snapshot only when winding up. The player can change actions after
+    // seeing the tell without moving the marked target or changing this move.
+    b.copy=g.lastAction||'dash'
+    b.move=({hit:'brush',jump:'stomp',heal:'snap',cast:'shot',dash:b.phase?'turn':'rush'})[b.copy]
+  }
   b.face=sign(g.p.x-b.x)
   b.ax=b.x
   b.ay=b.y
@@ -60,6 +67,12 @@ function prepare(g,b) {
   const vertical=(x,w,delay,duration,type)=>g.zone(x-w/2,86,w,Y-83,delay,duration,type)
   const horizont=(y,h,delay,duration,type)=>g.zone(0,y-h/2,W,h,delay,duration,type)
   switch(m) {
+    case 'brush': {
+      const width=b.phase?413:344
+      b.tx=clamp(b.tx,width*.5,W-width*.5)
+      g.zone(b.tx-width*.5,b.ty-50,width,100,b.duration,.16,'mirror')
+      break
+    }
     case 'snap':
       vertical(b.tx,124,b.duration,.20,'photo')
       break
@@ -120,6 +133,9 @@ function strike(g,b) {
   else if (['clock','time','needle'].includes(m)) g.sound('bell')
   else g.sound('swish')
   switch(m){
+    case 'brush':
+      if(b.phase)g.fire(b.x,b.y-54,b.face*433,0,'gold',16)
+      break
     case 'shot': spread(g,b,5,446,.23,'lens',2); break
     case 'bark': spread(g,b,5,392,.28,'howl',3); g.sound('bark'); break
     case 'needle': spread(g,b,7,475,.185,'pin',3); break
@@ -143,6 +159,7 @@ function impact(g,b,x) {
 
 function active(g,b,t) {
   const m=b.move
+  if(m==='brush')b.x=lerp(b.ax,clamp(b.tx-b.face*96,90,W-90),smooth(t))
   if(charges.has(m)){
     b.body=true
     const u=m==='turn' ? (t<.53?t/.53:1-(t-.53)/.47) : t
@@ -184,7 +201,7 @@ function active(g,b,t) {
 }
 
 export function bossStep(g,dt) {
-  const b=g.boss,d=cast[b.id]
+  const b=g.boss,d=fighter(b.id)
   b.timer-=dt
   b.age+=dt
   b.inv=Math.max(0,b.inv-dt)
@@ -219,18 +236,36 @@ export function bossStep(g,dt) {
       if(b.timer<=0) enter(b,'ready',.33,0)
       break
   }
+}
+
+export function contactBoss(g) {
+  const b=g.boss
   const shoulder=b.state==='ready'||b.state==='wind'
   if((b.body||shoulder) && within(g.p.x,b.x,b.body?b.w+14:b.w*.74) && g.p.y>b.y-b.h+8 && g.p.y-70<b.y && b.contact===0) {
-    if(g.hurt(b.x)) b.contact=.35
+    if(g.hurt(b.x,false,b.body)) b.contact=.35
   }
+}
+
+export function commitMove(g,kind){
+  g.lastAction=kind
+  const b=g.boss
+  if(b?.id!==8||kind==='hit')return
+  if(b.streak===3){
+    g.spark(b.x,b.y-58,'#e5bdff',22)
+    g.event('ring',b.x,b.y-48,0,.31)
+    g.sound('box')
+    if(g.bannerText?.id==='mirror')g.bannerText=null
+  }
+  b.streak=0
 }
 
 // All damage routes including reflected mail are checked here, before resource gains.
 export function guard(b,x,down=false) {
+  if(b.id===8)return b.streak===3
   return b.id===4 && b.state!=='recover' && b.state!=='shift' &&
     (x-b.x)*b.face>=-6 && !down
 }
-export function damageBoss(g,amount,sourceX,down=false) {
+export function damageBoss(g,amount,sourceX,down=false,blade=false) {
   const b=g.boss
   if(!b||b.inv>0||b.state==='shift'||b.hp<=0) return false
   if(guard(b,sourceX,down)){
@@ -239,14 +274,23 @@ export function damageBoss(g,amount,sourceX,down=false) {
     b.flash=.07
     return false
   }
-  const d=cast[b.id]
+  const d=fighter(b.id)
   b.hp=Math.max(0,b.hp-amount)
   b.flash=.095
   b.inv=.054
+  g.event('impact',b.x+sign(sourceX-b.x)*b.w*.68,b.y-b.h*.5,b.face,.12)
   g.spark(b.x,b.y-b.h*.5,d.color,10)
   g.shake=Math.max(g.shake,4)
   g.sound('hit')
   if(b.hp===0) {g.win();return true}
+  if(b.id===8&&blade){
+    b.streak++
+    if(b.streak===3){
+      g.sound('block')
+      g.banner('三笔被看穿 · 跳跃、冲刺或瞪眼破镜',1.8)
+      g.bannerText.id='mirror'
+    }
+  }
   const phases=d.moves.length
   const next=Math.min(phases-1,Math.floor((1-b.hp/b.max)*phases))
   if(next>b.phase){

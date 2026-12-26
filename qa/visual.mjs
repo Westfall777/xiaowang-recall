@@ -62,5 +62,29 @@ try{
   }
   await p.evaluate(()=>{testUI.back();testUI.show('');testUI.game.enter('east');testUI.askPause()})
   await capture('pause-boss')
+  await p.evaluate(()=>{testUI.show('');testUI.game.save.wins=[0,2,3,4]})
+  for(const r of ['fans','tide','drums','kite','mirror']){
+    await p.evaluate(r=>{
+      const g=testUI.game;g.enter(r,r==='fans'||r==='tide'?'side':'left')
+      g.fade=g.roomStamp=0;g.prompts()
+      if(r==='kite'){g.p.x=363;g.senders[0].tx=363;g.senders[0].ty=543;g.senders[0].ready=true}
+      if(r==='drums'){g.save.stamps.drums=1;g.cam.x=278;g.p.x=1074;g.p.floor=null;g.p.y=225;g.p.vy=7}
+    },r)
+    await capture('side-'+r)
+  }
+  await p.evaluate(()=>{const g=testUI.game;g.p.x=640;g.save.stamps.drums=g.save.stamps.kite=7;g.prompts()})
+  await capture('mirror-lit')
+  await p.evaluate(()=>testUI.map())
+  await capture('side-map')
+  await p.evaluate(()=>{
+    testUI.show('')
+    const g=testUI.game;g.challenge(true);g.lastAction='hit';g.p.x=429
+    for(let i=0;i<111;i++)g.step()
+  })
+  await capture('mirror-duel')
+  await p.evaluate(()=>{const g=testUI.game;g.win();testUI.detectMode()})
+  await capture('mirror-win')
+  await p.evaluate(()=>{testUI.show('pause');testUI.openAlbum()})
+  await capture('mirror-photo')
   console.log('Captured to',out)
 }finally{await browser.close()}

@@ -1,30 +1,38 @@
 import { clamp, toward, sign, within, FLOOR } from './core.js'
-import { damageBoss } from './boss.js'
+import { damageBoss,commitMove } from './boss.js'
 import { hpCap } from './world.js'
 
 export function newPlayer(x,y,face,save) {
   return {
     x,y,face, vx:0,vy:0, knock:0, hp:hpCap(save),ink:3, floor:null, lastSafe:[x,y],
-    air:0,jumps:0,coyote:.10, buffer:0, dash:0, dashCD:0, dashDir:1, spentDash:false, drop:0,
-    cool:0,slash:0,attack:null,queue:0,combo:0,chain:0,charge:0,cast:0,
+    air:0,jumps:0,coyote:.10, buffer:0,jumpDown:false, dash:0, dashCD:0, dashDir:1, spentDash:false, drop:0,
+    cool:0,slash:0,attack:null,queue:0,queuedAim:null,queuedKind:null,combo:0,chain:0,charge:0,cast:0,
+    dashBuffer:0,dashAim:0,canReply:false,reply:0,
     stun:0,inv:0,blink:0,run:0,foot:0,crush:0,rest:0
   }
 }
 
-function cut(g,input) {
-  const p=g.p, held=input.held
+function cut(g) {
+  const p=g.p, held=p.queuedAim
   const dir=held.up?'up':held.down&&!p.floor?'down':'side'
+  const reply=p.reply>0
+  commitMove(g,'hit')
+  p.reply=0
   p.slash=.183
   p.cool=g.has(6)?.228:.277
   p.combo=p.chain>0?(p.combo+1)%3:0
   p.chain=.64
   p.queue=0
-  p.attack={dir,face:p.face,hit:new Set(),strong:p.combo===2&&g.has(6)}
-  g.sound('swish')
+  p.attack={dir,face:p.face,hit:new Set(),strong:p.combo===2&&g.has(6),reply}
+  g.sound(reply?'reply':'swish')
+  if(reply)g.event('riposte',p.x,p.y-47,p.face,.24)
 }
 export function blade(p) {
   const a=p.attack
   if(!a||p.slash<=0) return
+  if(a.reply&&a.dir==='side') return [p.x,p.y-62,189,70]
+  if(a.reply&&a.dir==='up') return [p.x,p.y-127,90,115]
+  if(a.reply&&a.dir==='down') return [p.x,p.y+36,82,98]
   if(a.dir==='up') return [p.x,p.y-115,62,93]
   if(a.dir==='down') return [p.x,p.y+27,58,77]
   return [p.x+a.face*71,p.y-49,76,54]
@@ -48,9 +56,10 @@ export function checkBlade(g) {
   }
   let landed=false
   if(down){
-    for(const pad of g.room.bells) {
+    for(const [i,pad] of g.room.bells.entries()) {
       if(touched(pad,pad[0],pad[1],41,26)){
         bounce(g)
+        if(g.room.id==='drums')g.stamp(i,pad[0],pad[1])
         g.spark(pad[0],pad[1],'#ffcb63',18)
         p.ink=Math.min(9,p.ink+1)
       }
@@ -60,14 +69,14 @@ export function checkBlade(g) {
       if(touched(row,x+w/2,y-17,w/2,16)) bounce(g)
     }
   }
-  const b=g.boss
+  const b=g.boss, power=a.reply?4:a.strong?3:2
   if(b&&touched(b,b.x,b.y-b.h/2,b.w,b.h/2)){
-    if(damageBoss(g,a.strong?3:2,p.x,down)) landed=true
+    if(damageBoss(g,power,p.x,down,true)) landed=true
     if(a.dir==='side') p.knock=-a.face*92
   }
   for(const e of g.foes){
     if(e.hp>0 && touched(e,e.x,e.y-e.h/2,e.w,e.h/2)){
-      g.hitFoe(e,a.strong?3:2,a.face)
+      g.hitFoe(e,power,a.reply?sign(e.x-p.x):a.face)
       landed=true
     }
   }
@@ -87,7 +96,7 @@ export function checkBlade(g) {
     g.spark(shot.x,shot.y,'#ffffc5',12)
     if(shot.type==='bubble') shot.dead=true
     else {
-      const target=b||g.foes.filter(e=>e.hp>0).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0]
+      const target=shot.sender||b||g.foes.filter(e=>e.hp>0).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0]
       const ang=target? Math.atan2(target.y-target.h*.5-shot.y,target.x-shot.x): (p.face>0?0:Math.PI)
       Object.assign(shot,{friendly:true,vx:850*Math.cos(ang),vy:850*Math.sin(ang),type:'return',origin:p.x,damage:4})
       g.stats.parries++
@@ -95,6 +104,11 @@ export function checkBlade(g) {
     g.sound('parry'); landed=true
   }
   if(landed){
+    if(a.reply&&!a.claimed){
+      a.claimed=true;g.stats.replies++
+      g.sound('parry')
+      g.spark(p.x,p.y-56,'#fff2b3',17)
+    }
     p.ink=Math.min(9,p.ink+(down&&g.has(3)?2:1))
     if(down) bounce(g)
     if(g.mode==='play') g.hitStop=.041
@@ -103,14 +117,15 @@ export function checkBlade(g) {
 
 function useInk(g,keys,dt) {
   const p=g.p,cost=g.has(5)?2:3
-  if(keys.pressed.cast && p.cool<=0 && !p.dash){
+  if(p.queue&&p.queuedKind==='cast'&&!p.cool&&!p.dash){
+    p.queue=0
     if(p.ink<3){
       g.banner('需要三滴墨 · 挥笔命中就有',1.15)
       g.sound('empty')
     } else {
-      p.ink-=3;p.cast=.29;p.cool=.36;p.charge=0
+      p.ink-=3;p.cast=.29;p.cool=.36;p.charge=0;commitMove(g,'cast')
       g.sound('cast')
-      const vertical=keys.held.up
+      const vertical=p.queuedAim.up
       const s=g.fire(p.x,p.y-55,vertical?0:p.face*895,vertical?-895:0,'eye',30)
       Object.assign(s,{friendly:true,origin:p.x,damage:5, through:g.has(1), next:0,hit:new Map()})
       g.spark(p.x,p.y-56,'#cea1ff',18)
@@ -126,7 +141,7 @@ function useInk(g,keys,dt) {
     if(!p.charge) g.sound('focus')
     p.charge+=dt
     if(p.charge>=.78) {
-      p.hp++;p.ink-=cost;p.charge=0;g.stats.heals++
+      p.hp++;p.ink-=cost;p.charge=0;g.stats.heals++;commitMove(g,'heal')
       g.spark(p.x,p.y-56,'#abfff4',25)
       g.popup(p.x,p.y-119,'回信 +1','#d5ffe2')
       g.sound('heal')
@@ -134,9 +149,9 @@ function useInk(g,keys,dt) {
   }else p.charge=0
 }
 
-function jump(g,held) {
+function jump(g) {
   const p=g.p
-  if(held.down&&p.floor&&!p.floor.hard) {
+  if(p.jumpDown&&p.floor&&!p.floor.hard) {
     p.drop=.16;p.y+=7;p.vy=130;p.floor=null;p.coyote=p.buffer=0;p.jumps=1
     return
   }
@@ -146,7 +161,7 @@ function jump(g,held) {
   p.jumps=first?1:2
   p.floor=null
   p.charge=p.buffer=p.coyote=0
-  g.stats.jumps++
+  g.stats.jumps++;commitMove(g,'jump')
   g.sound(first?'jump':'double')
   g.spark(p.x,p.y,first?'#e2c7a0':'#b7fff9',first?5:13)
   if(!first) g.event('wings',p.x,p.y,0,.29)
@@ -164,16 +179,32 @@ function move(g,keys,dt) {
     if(!p.coyote) p.jumps=Math.max(p.jumps,1)
     p.air+=dt
   }
-  if(keys.pressed.hit) p.queue=.124
-  if(keys.pressed.jump) p.buffer=.14
+  if(keys.pressed.hit||keys.pressed.cast){
+    p.queue=Math.max(.124,p.dash+.073)
+    p.queuedKind=keys.pressed.hit?'hit':'cast'
+    p.queuedAim=keys.aim||{up:!!held.up,down:!!held.down}
+  }
+  if(keys.pressed.dash&&p.dashCD<=.102&&p.stun<.10){
+    p.dashBuffer=.11
+    p.dashAim=keys.dashDir||dir||p.face
+  }
+  if(keys.pressed.jump){
+    p.buffer=Math.max(.14,p.dash+.065)
+    p.jumpDown=keys.jumpDown??!!held.down
+  }
   if(dir||p.buffer||p.queue||keys.pressed.dash||keys.pressed.cast||held.heal)p.rest=0
   if(!p.stun){
     if(dir&&!p.dash&&!p.charge)p.face=dir
-    if(keys.pressed.dash && !p.dashCD && (!p.spentDash||p.floor)) {
+    if(p.dashBuffer && !p.dashCD && (!p.spentDash||p.floor)) {
       const boosted=g.has(2)&&p.floor
+      p.canReply=p.inv<=0
       p.dash=boosted?.178:.155
       p.dashCD=boosted?.397:.539
-      p.dashDir=dir||p.face
+      p.dashTotal=p.dashCD;commitMove(g,'dash')
+      p.dashDir=p.face=dir||p.dashAim
+      p.dashBuffer=0
+      if(p.queue)p.queue=p.dash+.075
+      if(p.buffer)p.buffer=p.dash+.065
       p.spentDash=true
       p.vy=p.knock=p.charge=p.slash=p.cast=0
       p.inv=Math.max(p.inv,p.dash+.04)
@@ -181,9 +212,10 @@ function move(g,keys,dt) {
       g.stats.dashes++
       g.event('dash',p.x,p.y,p.dashDir,.19)
     }
-    if(p.buffer&&!p.dash) jump(g,held)
-    if(keys.released.jump&&p.vy<-290)p.vy*=.44
-    if(p.queue&&!p.dash&&!p.cool) cut(g,keys)
+    const tryJump=p.buffer&&!p.dash
+    if(tryJump)jump(g)
+    if((keys.released.jump||tryJump&&!p.buffer&&!held.jump)&&p.vy<-290)p.vy*=.44
+    if(p.queue&&p.queuedKind==='hit'&&!p.dash&&!p.cool) cut(g)
     useInk(g,keys,dt)
   }
   if(p.dash>0) {
@@ -226,7 +258,7 @@ function move(g,keys,dt) {
 
 export function heroStep(g,keys,dt) {
   const p=g.p
-  for(const k of ['drop','cool','dash','dashCD','cast','stun','inv','chain','queue','slash','buffer','foot','crush','rest'])
+  for(const k of ['drop','cool','dash','dashCD','dashBuffer','reply','cast','stun','inv','chain','queue','slash','buffer','foot','crush','rest'])
     p[k]=Math.max(0,p[k]-dt)
   p.blink+=dt
   if(p.blink>4.35)p.blink=0
@@ -235,9 +267,21 @@ export function heroStep(g,keys,dt) {
   checkBlade(g)
 }
 
-export function hurt(g,x,fall=false) {
+export function hurt(g,x,fall=false,attack=false) {
   const p=g.p
-  if(g.mode!=='play'||(!fall&&(p.inv>0||p.dash>0)))return false
+  if(g.mode!=='play')return false
+  // The active dash must actually intersect an attack. Walking into a foe
+  // during recovery protection or grazing two columns never awards two replies.
+  if(!fall&&attack&&p.dash>0&&p.canReply){
+    p.canReply=false
+    p.reply=1.35;p.cool=0
+    g.stats.evades++
+    g.hitStop=Math.max(g.hitStop,.024)
+    g.spark(p.x,p.y-45,'#ffda76',13)
+    g.event('evade',p.x,p.y-46,p.dashDir,.34)
+    g.sound('parry')
+  }
+  if(!fall&&(p.inv>0||p.dash>0))return false
   if(fall){
     ;[p.x,p.y]=p.lastSafe
     p.vx=p.vy=p.knock=0
@@ -249,7 +293,7 @@ export function hurt(g,x,fall=false) {
     g.stats.falls++
   }
   p.hp--
-  p.charge=p.dash=p.cast=p.slash=p.rest=p.queue=p.buffer=0
+  p.charge=p.dash=p.cast=p.slash=p.rest=p.queue=p.buffer=p.dashBuffer=p.reply=0
   p.stun=fall?.13:.19
   p.inv=g.save.gentle?1.65:1.02
   if(!fall){p.knock=sign(p.x-x)*428;p.vy=-248;p.floor=null}

@@ -1,13 +1,13 @@
 import { W,H,clamp } from './core.js'
 import { C,drawStar } from './paint.js'
-import { cast } from './cast.js'
-import { hpCap,goal,count } from './world.js'
+import { fighter } from './cast.js'
+import { hpCap,goal,count,marked,sideDone,objective,targets,mapLines } from './world.js'
 import { vista,street } from './scenery.js'
 import { actors } from './actors.js'
 import { touchControls } from './input.js'
 
 export const fillKeys=(str,keys)=>str.replace(/\{(\w+)\}/g,(_,key)=>keys[key]||key)
-function meter(a,g,t) {
+function meter(a,g,t,hit) {
   const p=g.p,s=g.save, max=hpCap(s),c=a.c
   const len=max*34+115
   c.save()
@@ -25,10 +25,15 @@ function meter(a,g,t) {
   c.beginPath();c.arc(66,61,31.8,0,Math.PI*2);c.clip()
   a.sprite('moods',p.stun||p.hp===0?1:p.cast?0:low?2:3,66,99,71)
   c.restore()
-  if(p.dashCD<=0){
+  if(p.dashCD<=0&&(!p.spentDash||p.floor)){
     drawStar(a,94,85,10,C.teal)
     a.glow(94,85,18,C.teal,.42)
-  }
+  }else if(p.dashCD>0){
+    const cd=p.dashTotal||.539
+    c.save();c.translate(66,61)
+    c.beginPath();c.arc(0,0,40,-Math.PI/2,-Math.PI/2+Math.PI*2*clamp(1-p.dashCD/cd,0,1))
+    c.lineWidth=3.3;c.strokeStyle=C.teal;c.stroke();c.restore()
+  }else a.diamond(94,85,6,'#122637','#9ab9bf',1.3)
   for(let i=0;i<max;i++) {
     const x=133+i*34,y=43
     // Little sealed letters stand for life. Only a lost envelope shows its fold as a hollow outline.
@@ -46,10 +51,15 @@ function meter(a,g,t) {
     a.diamond(x,81,7.7,lit?'#86ebdf':'#0f2c3a',lit?'#d8fffb':'#839da6',1.2)
   }
   if(p.charge) a.line(117,100,117+171*p.charge/.78,100,C.teal,3.8)
+  if(p.reply>0){
+    a.rect(107,101,179,39,6,'#3c1713ea','#ffd37f',1.4)
+    a.text('回锋  ·  '+hit+'  挥笔',196,118,18,'#fff3c4')
+    a.box(112,134,169*p.reply/1.35,3,'#ffcb66')
+  }
 }
 
 function hpBoss(a,b) {
-  const d=cast[b.id], w=704, x=(W-w)/2,y=663
+  const d=fighter(b.id), w=704, x=(W-w)/2,y=663
   a.fade(0,576,W,144,[[0,'#05081700'],[.55,'#040a16ed'],[1,'#040818fa']])
   a.brush(d.name,W/2,632,35,C.paper)
   a.rect(x-4,y-5,w+8,19,9,'#1d101b','#d3a671',1.25)
@@ -69,6 +79,7 @@ function hpBoss(a,b) {
   if(b.id===7){
     a.text(['壹 · 复印','贰 · 再版','叁 · 绝印'][b.phase],770,633,18,C.gold,'left')
   }
+  if(b.id===8&&b.streak===3)a.text('破镜  ·  跳跃、冲刺或瞪眼',640,698,18,'#f7d7ff')
 }
 
 function touchHud(a,ui,g){
@@ -110,7 +121,7 @@ export function renderScene(a,g,t,ui) {
   if(g.p.hp===1){
     a.fade(0,0,W,H,[[0,'#b0101d73'],[.12,'#f0101500'],[.86,'#ee000000'],[1,'#b0101d52']],true)
   }
-  meter(a,g,t)
+  meter(a,g,t,inputs.hit)
   if(!touch) {
     a.save()
     c.save()
@@ -122,22 +133,33 @@ export function renderScene(a,g,t,ui) {
     a.shadow(0,2,4,'#020912')
     if(!g.boss) {
       a.brush(r.name,1225,43,34,C.paper,'right')
-      a.text('回执  '+count(g.save)+' / 7    底片  '+g.save.film.length+' / 8',1223,81,17,'#ffdfaa','right')
+      if(r.side){
+        a.text('鼓声  '+marked(g.save.stamps.drums)+'/3     金信  '+marked(g.save.stamps.kite)+'/3',1223,81,18,'#fff0be','right')
+        a.text(objective(g.save),1223,110,16,'#f1e5ff','right')
+      }else a.text('回执  '+count(g.save)+' / 7    底片  '+g.save.film.length+' / 8',1223,81,17,'#ffdfaa','right')
+    }else if(g.relay){
+      const round=g.relay.rounds.length+(g.mode==='result'?0:1)
+      a.text('连战  '+round+' / 8    '+r.name,1222,44,21,C.paper,'right')
+      const total=g.relay.elapsed+(g.mode==='result'?0:g.fightTime)
+      a.text((g.assisted||g.relay.assisted?'轻松模式   ':'')+'合计  '+total.toFixed(1)+' 秒',1222,79,18,C.gold,'right')
     }else a.text(g.practice?'再战 · '+(g.fightTime).toFixed(1)+' 秒':r.name,1222,48,21,C.paper,'right')
     a.restore()
     a.diamond(1241,43,5,C.gold)
   }
   if(g.boss) hpBoss(a,g.boss)
   else {
-    const hint=ui.options.tips&&r.hints.find(row=>g.p.x>=row[0]&&g.p.x<row[1])
+    const row=mapLines.slice(1,3).find(line=>line.includes(r.id))
+    const backtrack=row&&!targets(g.save).some(id=>row.indexOf(id)>row.indexOf(r.id))
+    const hint=ui.options.tips&&!backtrack&&!(r.side&&sideDone(g.save,r.id))&&
+      r.hints.find(row=>g.p.x>=row[0]&&g.p.x<row[1])
     if(g.prompt&&!g.p.rest) {
       const pr=g.prompt
-      const h=pr.type==='door'?102:pr.type==='rest'?202:169
+      const h=pr.type==='door'?(r.doors[pr.index][4]==='side'?-58:111):pr.type==='rest'?202:pr.type==='mirror'?142:169
       caption(a,'['+inputs.talk+']  '+pr.label,pr.x-g.cam.x,pr.y-g.cam.y-h,true)
     }
     if(!ui.pane){
       let text=hint?fillKeys(hint[2],inputs):'›  '+goal(g.save,r)
-      if(r.id==='court')text=g.p.x>494&&g.p.x<782&&!g.p.floor?goal(g.save,r):text
+      if(r.id==='court'&&(g.save.wins.length>1||!g.p.floor))text=goal(g.save,r)
       if(!touch){
         a.fade(0,620,W,100,[[0,'#06132100'],[1,'#020915ea']])
         a.save();a.shadow(0,2,2)
@@ -145,7 +167,7 @@ export function renderScene(a,g,t,ui) {
         a.text('['+inputs.map+'] 城图',49,669,17,'#b2cbd1','left')
         a.text('['+inputs.pause+'] 暂停',1234,669,17,'#b2cbd1','right')
         a.restore()
-      }else if(hint)caption(a,text,640,681,true,585)
+      }else if(hint||r.side||backtrack||r.id==='court')caption(a,text,640,681,true,585)
     }
   }
   if(g.roomStamp>0&&!g.boss&&r.id!=='court'){
@@ -175,7 +197,7 @@ export function renderScene(a,g,t,ui) {
   if(touch&&g.mode==='play'&&!ui.pane)touchHud(a,ui,g)
   if(g.fade>0)a.box(0,0,W,H,'rgba(3,13,21,'+clamp(g.fade/.28,0,1)+')')
   if(g.mode==='announce'){
-    const b=g.boss,d=cast[b.id],s=g.modeTime
+    const b=g.boss,d=fighter(b.id),s=g.modeTime
     a.box(0,0,W,H,'#06091351')
     a.save()
     a.alpha(Math.min(s*5,(2.18-s)*4))

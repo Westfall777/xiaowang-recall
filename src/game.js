@@ -1,14 +1,15 @@
 import { W,H,DT,clamp,lerp,within,empty } from './core.js'
 import { cast,strips } from './cast.js'
-import { rooms,roomFor,layout,count,hpCap,sealed } from './world.js'
+import { rooms,roomFor,layout,count,hpCap,sealed,marked,mirrorReady,goal } from './world.js'
 import { heroStep,newPlayer,hurt } from './hero.js'
-import { bossStep,makeBoss } from './boss.js'
-import { makeFoe,foesStep,hazardsStep } from './traffic.js'
+import { bossStep,contactBoss,makeBoss } from './boss.js'
+import { makeFoe,foesStep,contactFoes,hazardsStep } from './traffic.js'
 
 export function fresh(gentle=false) {
   return {
     version:1,at:'pier',point:null,seen:[],wins:[],film:[],read:[],endings:[],
-    deaths:0,elapsed:0,gentle,best:{},bossTimes:{},foes:0
+    deaths:0,elapsed:0,gentle,best:{},bossTimes:{},foes:0,
+    stamps:{drums:0,kite:0,mirror:false},mirrorBest:0,relayBest:0
   }
 }
 export function restore(raw) {
@@ -18,13 +19,19 @@ export function restore(raw) {
   s.wins=ids(raw.wins);s.film=ids(raw.film);s.endings=ids(raw.endings).filter(n=>n<2)
   for(const attr of ['seen','read']) if(Array.isArray(raw[attr]))s[attr]=[...new Set(raw[attr].filter(id=>Object.hasOwn(rooms,id)))]
   s.at=raw.at
-  s.point=Array.isArray(raw.point)&&rooms[s.at].lanterns.includes(raw.point[0])?raw.point:null
-  for(const attr of ['elapsed','deaths','foes'])if(Number.isFinite(raw[attr])&&raw[attr]>=0)s[attr]=raw[attr]
+  const r=rooms[s.at],post=raw.point?.[0]
+  s.point=Array.isArray(raw.point)&&r.lanterns.includes(post)?[post,r.exitY&&post>1250?r.exitY:r.floor]:null
+  for(const attr of ['elapsed','deaths','foes','mirrorBest','relayBest'])if(Number.isFinite(raw[attr])&&raw[attr]>=0)s[attr]=raw[attr]
+  for(const id of ['drums','kite']){
+    const mask=raw.stamps?.[id]
+    if(Number.isInteger(mask)&&mask>=0&&mask<8)s.stamps[id]=mask
+  }
+  s.stamps.mirror=mirrorReady(s)&&raw.stamps?.mirror===true
   for(const attr of ['best','bossTimes'])for(let i=0;i<8;i++)if(Number.isFinite(raw[attr]?.[i]))s[attr][i]=raw[attr][i]
   return s
 }
 
-const ledger = () => ({hits:0,heals:0,jumps:0,spells:0,parries:0,falls:0,dashes:0})
+const ledger = () => ({hits:0,heals:0,jumps:0,spells:0,parries:0,falls:0,dashes:0,evades:0,replies:0})
 const advance = input => input.pressed.talk||input.pressed.jump||input.pressed.hit
 export class Game {
   constructor(save=fresh(), callbacks={}) {
@@ -36,11 +43,12 @@ export class Game {
     this.stats=ledger()
     this.replay=callbacks.practice??-1
     this.practice=this.replay>=0
+    this.relay=callbacks.relay||null
     if(this.practice){
       // Isolated arena copy: normal progress and its map are untouched.
-      const storyPoints={...this.save}
-      this.save={...fresh(save.gentle),wins:[0,1,2,3,4,5,6].filter(i=>i!==this.replay),
-        film:[...save.film],at:roomFor(this.replay).id,seen:[...save.seen],best:storyPoints.best}
+      const wins=[0,1,2,3,4,5,6].filter(i=>this.relay||i!==this.replay)
+      this.save={...fresh(save.gentle),wins,film:this.relay?[0,1,2,3,4,5,6,7]:[...save.film],
+        at:roomFor(this.replay).id,seen:[...save.seen],best:{...save.best}}
     }
     this.enter(this.save.at,'load')
   }
@@ -55,12 +63,14 @@ export class Game {
     s.at=id
     this.platforms=layout(r)
     this.foes=r.foes.map(makeFoe)
+    this.senders=(r.senders||[]).map((x,i)=>({x,y:r.floor-52,h:0,i,t:.95,ready:false}))
+    this.lastAction=null
     this.chests=r.chests.map(([x,y])=>({x,y,used:false}))
     this.effects=[];this.shots=[];this.zones=[]
     this.bannerText=null
     this.boss=null
     this.wind=0;this.shake=0;this.hitStop=0;this.flash=0;this.t=0;this.modeTime=0
-    this.pending={}
+    this.pending={};this.pendingAim=null;this.pendingDown=null;this.pendingDir=null
     this.fightTime=0
     this.assisted=!!s.gentle
     this.ignoreDirection=.09
@@ -74,11 +84,15 @@ export class Game {
       x=from==='west'?345:from==='east'?935:from==='heaven'?640:639
     }
     if(from==='cross')x=r.doors[0][0]+85
+    if(from==='side'){
+      const gate=r.doors.find(d=>d[4]==='side')
+      x=gate[0];y=gate[1]
+    }
     if((from==='load'||retry)&&s.point){
       x=s.point[0];y=r.exitY&&x>1250?r.exitY:r.floor
     }
     if(from==='travel'&&r.lanterns.length)x=r.lanterns[0]
-    if(r.boss>=0&&!this.has(r.boss)){
+    if(r.boss>=0&&(!this.has(r.boss)||this.relay)){
       this.boss=makeBoss(r.boss,this.practice)
       this.mode=retry?'play':'announce'
       this.roomStamp=0
@@ -86,6 +100,10 @@ export class Game {
       x=218
     }
     this.p=newPlayer(x,y,fromRight?-1:1,s)
+    if(this.relay){
+      this.p.hp=Math.min(this.relay.hp??hpCap(s),hpCap(s))
+      this.p.ink=this.relay.ink
+    }
     this.p.floor=this.platforms.find(f=>x>=f.x&&x<=f.x+f.w&&y===f.y)||null
     if(previous&&!retry&&!this.boss&&from!=='travel'){
       this.p.hp=Math.min(hpCap(s),Math.max(1,previous.hp))
@@ -102,12 +120,39 @@ export class Game {
     this.sound('gate')
     return true
   }
-  retry(){this.enter(this.room.id,'retry')}
+  retry(){
+    if(this.boss?.id===8)this.challenge(true)
+    else this.enter(this.room.id,'retry')
+  }
   retreat(){
     if(this.practice)return
     const r=this.room
-    if(r.boss>=0&&r.left)this.enter(r.left,'right')
+    if(this.boss?.id===8)this.enter('mirror','left')
+    else if(r.boss>=0&&r.left)this.enter(r.left,'right')
     else this.retry()
+  }
+  challenge(retry=false){
+    if(this.room.id!=='mirror'||!mirrorReady(this.save))return
+    this.enter('mirror',retry?'retry':'left')
+    this.boss=makeBoss(8)
+    this.p=newPlayer(218,this.room.floor,1,this.save)
+    this.p.floor=this.platforms[0]
+    this.roomStamp=0
+    this.setMode(retry?'play':'announce')
+    this.sound(retry?'tick':'boss')
+  }
+  stamp(i,x,y){
+    const id=this.room.id, s=this.save, flags=s.stamps
+    if((id!=='drums'&&id!=='kite')||(flags[id]&(1<<i)))return
+    flags[id]|=1<<i
+    const done=flags[id]===7
+    if(id==='drums')this.sound('drum')
+    this.sound(done?'win':'bell')
+    this.event('ring',x,y,0,.46)
+    this.spark(x,y,'#ffd278',25)
+    this.popup(x,y-65,(id==='drums'?'鼓声 ':'金信 ')+marked(flags[id])+' / 3','#fff0b2')
+    if(done)this.banner(mirrorReady(s)?'铜镜亮了 · 回照影台看看':goal(s,this.room),2.6)
+    this.persist()
   }
   setMode(value) {this.mode=value;this.modeTime=0}
   banner(text,life=1.8){ this.bannerText={text,life,total:life} }
@@ -134,13 +179,14 @@ export class Game {
   zone(x,y,w,h,delay,duration,kind) {
     this.zones.push({x,y,w,h,time:delay,delay,duration,kind})
   }
-  hurt(x,fall=false){return hurt(this,x,fall)}
+  hurt(x,fall=false,attack=false){return hurt(this,x,fall,attack)}
   hitFoe(e,amount,dir) {
     if(e.hp<=0)return false
     e.hp-=amount
     e.flash=.098
     if(e.type!==2)e.x=clamp(e.x+dir*21,e.ox-116,e.ox+116)
     this.shake=3
+    this.event('impact',e.x,e.y-28,dir,.116)
     this.spark(e.x,e.y-22,'#ffd483',10)
     this.sound(e.hp<=0?'poof':'hit')
     if(e.hp<=0){
@@ -159,7 +205,12 @@ export class Game {
     this.sound('win')
     this.shock(this.boss.x,this.boss.y-63,8)
     if(this.practice)return
-    s.wins.push(id);s.bossTimes[id]=this.fightTime
+    if(id===8){
+      s.stamps.mirror=true
+      if(!this.assisted)s.mirrorBest=Math.min(s.mirrorBest||Infinity,Number(this.fightTime.toFixed(2)))
+    }else {
+      s.wins.push(id);s.bossTimes[id]=this.fightTime
+    }
     this.p.hp=hpCap(s)
     this.p.ink=Math.max(this.p.ink,3)
     this.persist()
@@ -189,7 +240,7 @@ export class Game {
         return true
       }
       this.sound('gate')
-      this.enter(gate[2],gate[4]==='seen'?'cross':'left')
+      this.enter(gate[2],gate[4]==='seen'?'cross':gate[2]==='kite'?'right':'left')
       return true
     }
     if(a.type==='rest'){
@@ -199,6 +250,9 @@ export class Game {
       this.spark(p.x,p.y-77,'#ffe5a6',17)
       this.banner('信已寄出 · 进度已记下',1.4)
       this.persist()
+    }else if(a.type==='mirror'){
+      if(mirrorReady(s))this.challenge()
+      else this.note('镜中留言','左边三声鼓，右边三封信。都齐了，我就出来。\n'+goal(s,r)+'。')
     }else if(a.type==='friend'){
       if(r.boss===7) this.setMode('choice')
       else this.note(cast[r.boss].name,cast[r.boss].book,r.boss)
@@ -218,9 +272,10 @@ export class Game {
         this.prompt={type,x,y,index,label}
     }
     r.lanterns.forEach((x,i)=>offer('rest',x,x>1250&&r.exitY?r.exitY:r.floor,i,'休息 · 存档'))
-    r.doors.forEach((gate,i)=>offer('door',gate[0],gate[1],i,sealed(this.save,gate)?'查看封条':'进入'))
+    r.doors.forEach((gate,i)=>offer('door',gate[0],gate[1],i,sealed(this.save,gate)?'查看封条':gate[4]==='side'?'镜中支线':'进入'))
     r.letters.forEach(([x,y],i)=>offer('letter',x,y,i,'阅读'))
     if(r.boss>=0)offer('friend',831,589,0,r.boss===7?'拾起照片':'说句话')
+    if(r.id==='mirror')offer('mirror',640,r.floor,0,this.save.stamps.mirror?'再战镜中人':mirrorReady(this.save)?'唤醒镜中人':'查看铜镜')
   }
   collect() {
     const p=this.p,photo=this.room.photo,s=this.save
@@ -236,11 +291,11 @@ export class Game {
     const r=this.room
     if(dir<0&&r.left) {
       const target=r.left==='court'?(r.id==='bamboo'?'west':r.id==='sky'?'heaven':'east'):'right'
-      this.enter(r.left,target);return true
+      this.enter(r.left,r.id==='drums'?'side':target);return true
     }
     if(dir>0&&r.right&&(!r.exitY||this.p.y<=r.exitY+6)) {
       if(r.id==='sun'&&!this.save.endings.length){this.setMode('choice');return true}
-      this.enter(r.right,'left');return true
+      this.enter(r.right,r.id==='kite'?'side':'left');return true
     }
     return false
   }
@@ -257,7 +312,8 @@ export class Game {
       this.p.x=566;this.p.y=this.room.floor;this.p.floor=this.platforms[0]
       this.p.vx=this.p.vy=this.p.knock=0
       this.p.face=1
-      if(id!==7)this.banner('回执 '+count(this.save)+' / 7    ·    向右前往'+rooms[this.room.right].name,2.6)
+      if(id===8)this.banner('已收录镜中合照 · 暂停后打开合照底片',2.6)
+      else if(id!==7)this.banner('回执 '+count(this.save)+' / 7    ·    向右前往'+rooms[this.room.right].name,2.6)
       this.sound('page')
     }
   }
@@ -276,10 +332,23 @@ export class Game {
     if(this.hitStop>0){
       this.hitStop-=dt
       Object.assign(this.pending,input.pressed)
+      if(input.pressed.hit||input.pressed.cast){
+        this.pendingAim={up:!!input.held.up,down:!!input.held.down}
+        delete this.pending[input.pressed.hit?'cast':'hit']
+      }
+      if(input.pressed.jump)this.pendingDown=!!input.held.down
+      if(input.pressed.dash)this.pendingDir=Number(!!input.held.right)-Number(!!input.held.left)
       return
     }
     if(Object.keys(this.pending).length){
-      input={...input,pressed:{...this.pending,...input.pressed}};this.pending={}
+      if(input.pressed.hit||input.pressed.cast){
+        delete this.pending.hit;delete this.pending.cast
+        this.pendingAim=null
+      }
+      input={...input,aim:this.pendingAim,jumpDown:input.pressed.jump?null:this.pendingDown,
+        dashDir:input.pressed.dash?null:this.pendingDir,
+        pressed:{...this.pending,...input.pressed}}
+      this.pending={};this.pendingAim=null;this.pendingDown=null;this.pendingDir=null
     }
     // Falling must not spend an entire life bar on one unbroken direction press.
     // A deliberate jump, dash, direction reversal or release restores control.
@@ -293,7 +362,7 @@ export class Game {
       }
     }
     if(this.ignoreDirection>0) {
-      if(!input.held.left&&!input.held.right)this.ignoreDirection=0
+      if(!input.held.left&&!input.held.right||input.pressed.left||input.pressed.right||input.pressed.dash)this.ignoreDirection=0
       else {
         this.ignoreDirection-=dt
         input={...input,held:{...input.held,left:false,right:false}}
@@ -303,7 +372,8 @@ export class Game {
     this.roomStamp=Math.max(0,this.roomStamp-dt)
     const p=this.p,r=this.room
     this.prompts()
-    if((input.pressed.talk||input.pressed.up)&&this.prompt&&!input.held.hit&&!input.held.cast&&this.interact())return
+    const attack=input.pressed.hit||input.pressed.cast||input.pressed.dash||input.held.hit||input.held.cast
+    if((input.pressed.talk||input.pressed.up)&&this.prompt&&!attack&&this.interact())return
     for(const f of this.platforms) {
       if(!f.dx&&!f.dy)continue
       const x=f.x,y=f.y
@@ -318,6 +388,9 @@ export class Game {
     } else foesStep(this,dt)
     if(this.mode!=='play')return
     heroStep(this,input,dt)
+    if(this.mode!=='play')return
+    if(this.boss)contactBoss(this)
+    else contactFoes(this)
     if(this.mode!=='play')return
     hazardsStep(this,dt)
     if(this.mode!=='play')return

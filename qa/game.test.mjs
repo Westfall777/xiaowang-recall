@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game, fresh, restore } from '../src/game.js'
-import { hpCap, rooms, route, count, sealed, layout, mapNeighbor, mapPoints } from '../src/world.js'
+import { hpCap, rooms, route, storyRoute, count, sealed, layout, mapNeighbor, mapPoints } from '../src/world.js'
 import { unlocked } from '../src/photos.js'
 import { cast, strips } from '../src/cast.js'
 import { damageBoss, guard } from '../src/boss.js'
@@ -21,7 +21,8 @@ const training = (id='pier',wins=[]) => {
 }
 
 test('all rooms, route targets, entry points and collectible strips are connected',()=>{
-  assert.equal(Object.keys(rooms).length,17)
+  assert.equal(Object.keys(rooms).length,20)
+  assert.equal(Object.values(rooms).filter(r=>!r.side).length,17)
   assert.deepEqual([...route].sort(),Object.keys(rooms).sort())
   assert.equal(new Set(cast.map(d=>d.name)).size,8)
   const photos=new Set()
@@ -285,7 +286,7 @@ test('the game is frozen while a pause, map or guide is open',()=>{
   assert.ok(ui.game.t>t)
 })
 
-test('all 17 locations are reachable with directional map controls, including bends',()=>{
+test('all 20 locations are reachable with directional map controls, including bends',()=>{
   const points=mapPoints.flat()
   for(let start=0;start<points.length;start++){
     const seen=new Set([start])
@@ -297,7 +298,7 @@ test('all 17 locations are reachable with directional map controls, including be
         seen.add(j)
       }
     }
-    assert.equal(seen.size,17)
+    assert.equal(seen.size,20)
   }
   const left=id=>route[mapNeighbor(route.indexOf(id),-1,0)]
   assert.equal(left('bamboo'),'dog')
@@ -376,6 +377,6 @@ for(const [order,ending] of [['west',1],['east',0]])test('from title to credits,
   assert.deepEqual(result.save.endings,[ending])
   assert.equal(result.save.wins[1],order==='east'?1:2)
   assert.equal(result.save.at,'sun')
-  assert.deepEqual([...result.save.seen].sort(),Object.keys(rooms).sort())
+  assert.deepEqual([...result.save.seen].sort(),[...storyRoute].sort())
   assert.ok(result.stats.parries>0)
 })

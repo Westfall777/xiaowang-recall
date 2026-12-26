@@ -1,5 +1,5 @@
 {
-  "name": "xiaowang-recall", "private": true, "type": "module", "version": "1.0.0",
+  "name": "xiaowang-recall", "private": true, "type": "module", "version": "1.1.0",
   "description": "空洞骑士3 小王历险记",
   "scripts": {
     "build": "node tools/build.mjs",
@@ -8,6 +8,8 @@
     "verify": "node qa/browser.mjs",
     "verify:controls": "node qa/devices.mjs",
     "verify:story": "node qa/replay.mjs west && node qa/replay.mjs east",
+    "verify:side": "node qa/replay.mjs west --side && node qa/replay.mjs east --side",
+    "verify:saves": "node qa/transfer.mjs",
     "verify:windows": "node qa/windows.mjs",
     "preview": "node qa/preview.mjs",
     "package:web": "npm run build && python tools/share.py",

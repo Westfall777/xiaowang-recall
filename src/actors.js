@@ -1,6 +1,6 @@
 import { clamp,lerp,FLOOR as Y } from './core.js'
 import { pose } from './hero.js'
-import { cast } from './cast.js'
+import { fighter } from './cast.js'
 import { moves,guard } from './boss.js'
 import { C,drawStar } from './paint.js'
 
@@ -23,8 +23,11 @@ function reticle(a,x,y,r,t,color){
   c.restore()
 }
 
+const mirrorMoves={
+  hit:[11,'学你挥笔'],jump:[7,'学你起跳'],cast:[10,'学你瞪眼'],heal:[15,'学你凝神'],dash:[9,'学你冲刺']
+}
 function bossArt(a,g,t){
-  const b=g.boss, d=cast[b.id],x=b.x,y=b.y
+  const b=g.boss, d=fighter(b.id),x=b.x,y=b.y
   const c=a.c
   const amt=clamp(1-b.timer/b.duration,0,1),m=b.move
   const wind=b.state==='wind'
@@ -85,8 +88,33 @@ function bossArt(a,g,t){
   if(b.frame===3&&b.id===6)scale*=.83
   if(b.state==='act'&&m==='shield')scale*=.90
   const offset=(wind?-Math.sin(amt*Math.PI)*.085*b.face:0)
-  a.sprite(d.art,b.frame+d.row*4,x,y+lift,scale,{flip,hit:b.flash>0||shift&&Math.sin(t*19)>.65,rot:offset})
-  if(guard(b,b.x+b.face*90)) {
+  if(b.id===8){
+    const [frame]=mirrorMoves[b.copy||'dash']
+    if(wind){
+      a.glow(640,274,174,'#d3a1ff',.42)
+      a.hero(frame,640,367+5*Math.sin(t*3),186,{flip:b.face>0,alpha:.59})
+    }
+    const i=knock?14:b.state==='act'?frame:wind?10:b.state==='ready'?0:4
+    a.glow(x,y-66,124,'#961cdd',.64)
+    a.save()
+    a.shadow(0,1,11,'#df74ff')
+    a.hero(i,x,y,scale,{flip:b.face<0,rot:offset,hit:b.flash>0})
+    a.restore()
+    // The red mirrored seal distinguishes the copy even with no color cues.
+    a.diamond(x,y-scale-10,10,'#c64361','#ffea9b',2)
+    a.diamond(x,y-scale-10,3,C.paper)
+  }else a.sprite(d.art,b.frame+d.row*4,x,y+lift,scale,{flip,hit:b.flash>0||shift&&Math.sin(t*19)>.65,rot:offset})
+  if(b.id===8){
+    for(let j=0;j<3;j++)a.diamond(x+(j-1)*15,y-7,5,j<b.streak?'#ffe989':'#462149','#ffbffe',1.3)
+    if(b.streak===3){
+      a.circle(x,y-64,84,'#9b52f535','#ecceff',3)
+      a.circle(x,y-64,80,null,'#bd93f5',1.4)
+      for(let j=0;j<6;j++){
+        const angle=j*Math.PI/3+t*1.9
+        drawStar(a,x+82*Math.cos(angle),y-64+82*Math.sin(angle),8,'#fff0c8')
+      }
+    }
+  }else if(guard(b,b.x+b.face*90)) {
     c.save();c.translate(x,y-66);c.scale(b.face,1)
     c.beginPath();c.arc(24,0,79,-.82,.82)
     c.strokeStyle='#ffe587';c.lineWidth=4;c.stroke()
@@ -96,7 +124,7 @@ function bossArt(a,g,t){
     const qx=clamp(x,107,1173),qy=Math.max(101,y-scale-49)
     const col=shift?C.gold:'#ffcd91'
     a.rect(qx-75,qy-19,150,38,5,'#240e1be8',col,1.3)
-    a.brush(shift?'下一重印':moves[m][0],qx,qy-1,24,col)
+    a.brush(shift?'下一重印':b.id===8?mirrorMoves[b.copy][1]:moves[m][0],qx,qy-1,24,col)
     a.box(qx-69,qy+14,138*amt,3,'#ff7660')
   }
   if(b.state==='recover'&&m==='shield') {
@@ -108,7 +136,7 @@ function danger(a,z) {
   const {x,y,w,h,kind}=z
   const hot=z.time<=0
   const ratio=hot?1:clamp(1-z.time/z.delay,0,1)
-  const color=kind==='tide'?'#73efff':kind==='time'?'#e9b0ff':kind==='sun'?'#ffbd50':'#ff7863'
+  const color=kind==='tide'?'#73efff':kind==='time'||kind==='mirror'?'#e9b0ff':kind==='sun'?'#ffbd50':'#ff7863'
   const c=a.c
   c.save()
   if(!hot) {
@@ -174,10 +202,30 @@ function projectile(a,s) {
 }
 
 function slash(a,p) {
-  const c=a.c,{face,dir,strong}=p.attack
+  const c=a.c,{face,dir,strong,reply}=p.attack
   const u=clamp(1-p.slash/.183,0,1)
-  const bright=strong?'#ffb95d':'#83fff1'
+  const bright=reply?'#ffbf45':strong?'#ffb95d':'#83fff1'
+  if(reply&&dir==='side'){
+    c.save();c.translate(p.x,p.y-59)
+    for(const f of [-1,1]){
+      c.save();c.scale(f,1)
+      a.alpha(Math.min(1,(1-u)*3))
+      for(const [z,color] of [[1,'#ee7548a0'],[.94,'#ffca63'],[.905,'#fff8c5']]){
+        const h=(1-Math.abs(.41-u))*.55+.49
+        c.save();c.scale(z,z*h)
+        c.beginPath();c.moveTo(-8,25)
+        c.bezierCurveTo(204,40,212,-58,158,-99)
+        c.bezierCurveTo(238,-31,184,77,-8,40)
+        c.fillStyle=color;c.fill();c.restore()
+      }
+      drawStar(a,164,-33-46*u,16-7*u,'#fffae2')
+      c.restore()
+    }
+    c.restore()
+    return
+  }
   c.save();c.translate(p.x,p.y-47);c.scale(face,1)
+  if(reply)c.scale(1.27,1.27)
   if(dir==='up') c.rotate(-Math.PI/2)
   if(dir==='down') c.rotate(Math.PI/2)
   if(p.combo===1)c.scale(1,-1)
@@ -205,9 +253,17 @@ function actor(a,g,t) {
     for(let n=0;n<4;n++)drawStar(a,x+61*Math.cos(t*7+n*1.57),y-49+61*Math.sin(t*7+n*1.57),6)
   }
   if(p.dash) a.glow(x,y-31,72,'#ffe296',.52)
+  if(p.reply){
+    a.glow(x,y-55,91,'#ffba45',.53)
+    for(const f of [-1,1]){
+      const dx=f*(59+5*Math.sin(11*t))
+      a.draw([x+dx-f*8,y-61,x+dx,y-51,x+dx-f*8,y-41],null,'#fff1a3',3)
+      drawStar(a,x+dx,y-51,7,C.gold)
+    }
+  }
   const bob=(i===4||i===5)?Math.cos(t*3.3)*1.1:0
   const alpha=p.inv>0&&!p.stun&&!p.dash?.64+.32*Math.sin(t*41):1
-  a.hero(i,x,y+bob,105,{flip:p.face<0,hit:p.stun>.1,alpha})
+  a.hero(i,x,y+bob,105,{flip:(p.slash?p.attack.face:p.face)<0,hit:p.stun>.1,alpha})
   if(p.slash&&p.attack&&!p.dash&&!p.stun)slash(a,p)
   if(p.cast){
     a.glow(x+14*p.face,y-71,54,'#9b4bfd',.82)
@@ -218,6 +274,28 @@ function effect(a,e){
   const k=e.life/e.total,u=1-k,x=e.x,y=e.y,c=a.c
   c.save();a.alpha(Math.min(1,k*2.4))
   switch(e.type){
+    case 'evade':
+      c.translate(x,y);c.scale(e.dir,1)
+      a.glow(0,0,114,'#ffb93f',k*.7)
+      a.hero(9,22*u,47,106,{alpha:k*.66,hit:true})
+      for(let j=0;j<4;j++){
+        const v=j*21-31
+        a.draw([-120-47*u,v+7,68+97*u,v,-45,v-6*k],'#fff0a6')
+      }
+      break
+    case 'riposte':
+      c.translate(x,y);c.scale(1,.31)
+      a.circle(0,0,60+u*174,null,'#ffc647',6*k)
+      a.circle(0,0,68+u*157,null,'#fffbdc',3*k)
+      break
+    case 'impact':
+      c.translate(x,y);c.rotate(.25+e.dir*.26)
+      for(let j=0;j<4;j++){
+        c.rotate(Math.PI*.5)
+        const l=(j%2===1?58:35)*(1-.45*u)
+        a.draw([-7*k,0,0,l,6*k,0,0,-10],'#fffce1')
+      }
+      break
     case 'echo':a.hero(9,x,y,105,{flip:e.dir<0,alpha:k*.36});break
     case 'dash':
       c.translate(x,y);c.scale(e.dir,1)
@@ -250,6 +328,18 @@ export function actors(a,g,t) {
       a.glow(e.x,e.y-41,71,'#ff8c55',.58)
       a.brush('!',e.x,e.y-h-20,37,C.gold)
       if(e.type===1)reticle(a,e.tx,e.ty-18,24,t,'#ffa05e')
+      if(e.type===0){
+        const c=a.c
+        c.save();c.setLineDash([3,7])
+        c.beginPath();c.moveTo(e.x,e.y-13)
+        c.quadraticCurveTo((e.tx+e.x)/2,e.y-193,e.tx,e.y-13)
+        c.lineWidth=2.5;c.strokeStyle='#ffc882';c.stroke();c.restore()
+        a.diamond(e.tx,e.y-11,6,'#ff8153')
+      }
+      if(e.type===2){
+        a.glow(e.x+31*e.face,e.y-48,38,'#ffcc33')
+        a.sprite('props',0,e.x+31*e.face,e.y-47,26,{center:true})
+      }
     }
     a.sprite('foes',e.type*3+e.pose,e.x,e.y,h,{flip:e.face===1,hit:e.flash>0})
   }

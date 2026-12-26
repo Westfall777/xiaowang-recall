@@ -18,8 +18,11 @@ const paths={
   sky:[[548,440],[916,316],[1240,431,'ride'],[1552,351],[1912,225],[2175,436],[2570,336,'ride'],[2920,459],[3260,332],[3515,449],[3745,589,'rest']]
 }
 const stateKey = (g) => [g.room.id,g.mode,g.save.deaths].join('/')
-export function navigatorFor(order='west',end=1,log=()=>{}) {
+export function navigatorFor(order='west',end=1,log=()=>{},detour=false) {
   let key='',f=0,room='',next=0,wait=0,tries=0,touched=false
+  const start=order==='west'?'fans':'tide', outward=start==='fans'?1:-1
+  const first=start==='fans'?'drums':'kite'
+  let entered=false, branchDone=false
   return (ui,frame)=>{
     if(ui.pane==='home'||ui.pane==='intro')return {talk:pulse(frame,19)}
     if(ui.pane==='ending')return {talk:pulse(frame,62)}
@@ -27,11 +30,16 @@ export function navigatorFor(order='west',end=1,log=()=>{}) {
     if(stateKey(g)!==key){
       key=stateKey(g)
       log([frame,'mode',key,'hp',p.hp,'at',p.x|0,p.y|0,'photos',g.save.film.length])
-      if(r!==room){room=r;next=0;wait=0;tries=0;touched=false}
+      if(r!==room){
+        room=r;next=0;wait=0;tries=0;touched=false
+        if(r===start&&entered){
+          branchDone=true;next=start==='fans'?4:paths.tide.length-1
+        }
+      }
     }
     if(g.mode==='lost'){
       next=0;tries=0
-      if(g.save.point&&g.room.boss<0)next=paths[r].length
+      if(g.save.point&&paths[r])next=paths[r].length
       return {talk:g.modeTime>.62&&pulse(frame,8)}
     }
     if(g.mode==='gift'||g.mode==='note')return {talk:g.modeTime>.62&&pulse(frame,9)}
@@ -44,6 +52,44 @@ export function navigatorFor(order='west',end=1,log=()=>{}) {
       if(tx-p.x>14)a.right=true
       if(tx-p.x< -14)a.left=true
     }
+    if(detour&&!branchDone){
+      if(r===start&&g.prompt?.type==='door'&&g.prompt.index===1){
+        entered=true
+        return {talk:pulse(frame,3)}
+      }
+      if(g.room.side){
+        const s=g.save.stamps
+        const walk=d=>d>0?{right:true}:{left:true}
+        if(s.mirror)return walk(-outward)
+        if(r==='mirror'){
+          if(s.drums!==7||s.kite!==7)return walk(outward)
+          if(g.prompt?.type==='mirror')return {talk:pulse(frame,5)}
+          steer(640);return a
+        }
+        if(s[r]===7)return walk(r===first?outward:-outward)
+        const unresolved=[0,1,2].filter(i=>!(s[r]&(1<<i)))
+        const i=outward>0?unresolved[0]:unresolved.at(-1)
+        if(r==='drums'){
+          const [x,y]=g.room.bells[i]
+          steer(x)
+          if(p.floor&&Math.abs(x-p.x)<168)a.jump=true
+          if(!p.floor){
+            if(p.vy<-45||p.jumps<2&&p.vy>4&&p.y>y-35)a.jump=true
+            if(p.y<=y-7&&p.y>=y-107&&Math.abs(p.x-x)<80){
+              a.down=true;a.hit=pulse(frame,3)
+            }
+          }
+        }else{
+          const x=g.room.senders[i]
+          steer(x-outward*229)
+          if(g.shots.some(z=>!z.friendly&&Math.abs(z.x-p.x)<131&&(z.x-p.x)*outward>0)){
+            Object.assign(a,walk(outward))
+            a.hit=pulse(frame,3)
+          }
+        }
+        return a
+      }
+    }
     if(r==='court'){
       const target=count(g.save)===7?640:(!g.has(4)&&(order==='west'||g.has(6)))?212:1068
       steer(target)
@@ -55,7 +101,8 @@ export function navigatorFor(order='west',end=1,log=()=>{}) {
     if(!paths[r])return {right:true}
     const path=paths[r]
     if(next>=path.length)return {right:true}
-    const [tx,ty,kind]=path[next]
+    const [tx,ty,kind]=detour&&!branchDone&&r===start&&path[next][1]===g.room.doors[1][1]
+      ?g.room.doors[1]:path[next]
     const fl=p.floor
     const platform=g.platforms.find(z=>z.baseY===ty&&tx>=z.baseX&&tx<=z.baseX+z.w)
     if(!platform)throw new Error('missing platform '+r+'/'+next)
@@ -93,7 +140,7 @@ export function navigatorFor(order='west',end=1,log=()=>{}) {
     return a
   }
 }
-export function journey({order='west',ending=1,verbose=false,limit=18500,onSound}={}) {
+export function journey({order='west',ending=1,verbose=false,detour=false,limit=detour?25500:18500,onSound}={}) {
   const ui=new Controller()
   ui.write=()=>{}
   ui.input={names:{}}
@@ -102,7 +149,7 @@ export function journey({order='west',ending=1,verbose=false,limit=18500,onSound
     log.push(line)
     if(verbose)console.log(line.join(' '))
     if(line[1]==='mode')modeLog.push(line)
-  })
+  },detour)
   let prev={},n=0
   if(onSound)ui.audio={effect:k=>onSound(n,k)}
   try{
@@ -125,7 +172,7 @@ export function journey({order='west',ending=1,verbose=false,limit=18500,onSound
 }
 if(fileURLToPath(import.meta.url)===process.argv[1]){
   const order=process.argv[2]||'west'
-  const data=journey({order,ending:order==='east'?0:1,verbose:process.argv.includes('--trace')})
+  const data=journey({order,ending:order==='east'?0:1,verbose:process.argv.includes('--trace'),detour:process.argv.includes('--side')})
   mkdirSync('work',{recursive:true})
   writeFileSync('work/'+order+'.json',JSON.stringify(data))
   const {events,modeLog,...summary}=data

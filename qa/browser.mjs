@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 import { TITLE } from '../src/core.js'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile, readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { strict as assert } from 'node:assert'
 
@@ -14,7 +15,7 @@ function track(p){
   p.on('pageerror',e=>errors.push(e.message))
   p.on('request',req=>{if(!['file:','data:','blob:'].some(prefix=>req.url().startsWith(prefix)))unexpected.push(req.url().slice(0,40))})
 }
-const report={channel,errors,unexpected}
+const report={channel,version:browser.version(),sha256:createHash('sha256').update(await readFile('release/'+TITLE+'.html')).digest('hex'),errors,unexpected}
 const inspect=p=>p.locator('#live').textContent()
 const read=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('midnight-mail/save-v1')))
 const press=async(p,key,ms=200)=>{await p.keyboard.press(key,{delay:37});await p.waitForTimeout(ms)}

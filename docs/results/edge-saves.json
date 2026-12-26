@@ -1,0 +1,28 @@
+{
+  "channel": "msedge",
+  "previous": "ca17178176eb38dabe12e619c707f6e0feebf3e5b0be1acfc32003baff27ab2c",
+  "html": "d366d40710abd568d142e04480d9eb9bd52ddde524f3d155b886a3a9f5720b5d",
+  "errors": [],
+  "requests": [],
+  "oldPoint": [
+    262,
+    589
+  ],
+  "hadStamps": false,
+  "imported": [
+    262,
+    589
+  ],
+  "restored": [
+    262,
+    589
+  ],
+  "external": {
+    "at": "pier",
+    "film": [
+      0
+    ]
+  },
+  "invalidRejected": true,
+  "cancelledWithoutWrite": true
+}

@@ -1,0 +1,159 @@
+{
+  "channel": "chrome",
+  "version": "159.0.8154.113",
+  "order": "west",
+  "ending": 1,
+  "sha256": "d366d40710abd568d142e04480d9eb9bd52ddde524f3d155b886a3a9f5720b5d",
+  "seconds": 45.787379,
+  "frames": 18539,
+  "events": 3647,
+  "transitionSamples": 74,
+  "errors": [],
+  "unexpected": [],
+  "save": {
+    "version": 1,
+    "at": "sun",
+    "point": null,
+    "seen": [
+      "pier",
+      "east",
+      "court",
+      "bamboo",
+      "dog",
+      "fans",
+      "drums",
+      "mirror",
+      "kite",
+      "tang",
+      "wall",
+      "king",
+      "lens",
+      "chen",
+      "tide",
+      "sea",
+      "climb",
+      "owl",
+      "sky",
+      "sun"
+    ],
+    "wins": [
+      0,
+      2,
+      3,
+      4,
+      1,
+      5,
+      6,
+      7
+    ],
+    "film": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "read": [],
+    "endings": [
+      1
+    ],
+    "deaths": 0,
+    "elapsed": 271.8499999999171,
+    "gentle": false,
+    "best": {},
+    "bossTimes": {
+      "0": 7.041666666666806,
+      "1": 8.350000000000167,
+      "2": 13.124999999999895,
+      "3": 15.191666666666444,
+      "4": 19.941666666666176,
+      "5": 11.966666666666628,
+      "6": 10.858333333333357,
+      "7": 22.558333333332694
+    },
+    "foes": 22,
+    "stamps": {
+      "drums": 7,
+      "kite": 7,
+      "mirror": true
+    },
+    "mirrorBest": 12.6,
+    "relayBest": 0
+  },
+  "live": "end 回到标题",
+  "photo": "小王历险记-全家福-紫光瞪眼.png",
+  "size": 3008574,
+  "both": [
+    1,
+    0
+  ],
+  "extra": {
+    "mirror-print": {
+      "name": "小王历险记-镜像-灵魂出窍.png",
+      "size": 2492762
+    },
+    "record-print": {
+      "name": "小王历险记-八将连战-95.23秒.png",
+      "size": 2761221
+    },
+    "relay": {
+      "rounds": [
+        {
+          "id": 0,
+          "time": 6.591666666666784,
+          "hp": 9,
+          "hits": 1
+        },
+        {
+          "id": 2,
+          "time": 9.916666666666744,
+          "hp": 8,
+          "hits": 1
+        },
+        {
+          "id": 1,
+          "time": 6.891666666666799,
+          "hp": 8,
+          "hits": 0
+        },
+        {
+          "id": 3,
+          "time": 10.533333333333376,
+          "hp": 7,
+          "hits": 1
+        },
+        {
+          "id": 5,
+          "time": 8.016666666666852,
+          "hp": 8,
+          "hits": 2
+        },
+        {
+          "id": 4,
+          "time": 17.483333333332983,
+          "hp": 7,
+          "hits": 1
+        },
+        {
+          "id": 6,
+          "time": 10.800000000000027,
+          "hp": 8,
+          "hits": 2
+        },
+        {
+          "id": 7,
+          "time": 24.999999999999222,
+          "hp": 2,
+          "hits": 7
+        }
+      ],
+      "frames": 6618,
+      "record": 95.23,
+      "hits": 15,
+      "replies": 12
+    }
+  }
+}
