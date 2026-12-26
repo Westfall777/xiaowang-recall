@@ -1,0 +1,25 @@
+{
+  "channel": "msedge",
+  "sha256": "074cc0cc04c5d4f93071a892a9066fde73d30d66ad5ee24942254220bf54ac4c",
+  "errors": [],
+  "unexpected": [],
+  "controls": {
+    "alt": true,
+    "music": 6,
+    "fx": 9,
+    "shake": false,
+    "tips": true,
+    "gentle": true
+  },
+  "simulatedPad": true,
+  "audio": {
+    "decoded": [
+      42,
+      56.1,
+      71.43
+    ],
+    "peak": 0.3963997960090637,
+    "state": "running"
+  },
+  "blur": "pause 继续游戏"
+}

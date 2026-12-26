@@ -10,10 +10,14 @@ import { relayTape } from './relay.mjs'
 
 const order=process.argv[2]==='east'?'east':'west',ending=order==='west'?1:0
 const detour=process.argv.includes('--side')
+const bindings=process.argv.includes('--custom')?{
+  left:'KeyH',right:'KeyL',up:'KeyK',down:'KeyJ',jump:'KeyD',hit:'KeyF',
+  dash:'KeyG',heal:'KeyT',cast:'KeyY',talk:'KeyU',map:'KeyI',pause:'KeyP'
+}:null
 const data=journey({order,ending,detour})
 assert.equal(data.mode,'end')
 const channel=process.env.PW_CHANNEL||'chrome'
-const out='work/offline-'+channel+'-'+order+(detour?'-side':'')
+const out='work/offline-'+channel+'-'+order+(detour?'-side':'')+(bindings?'-custom':'')
 await mkdir(out,{recursive:true})
 const file='release/'+TITLE+'.html',url=pathToFileURL(file)
 const sha256=createHash('sha256').update(await readFile(file)).digest('hex')
@@ -29,7 +33,19 @@ const get=()=>page.evaluate(()=>({
 const captures=new Map()
 const start=performance.now()
 try{
-  await loadReplay(page,url,data)
+  if(bindings){
+    // Assign all twelve primary keys through the actual editor and start from a reload.
+    await loadReplay(page,url,{events:[],frames:0})
+    const frame=()=>page.evaluate(()=>{for(let i=0;i<12;i++)window.drawNext()})
+    const click=async(x,y)=>{await page.mouse.click(x,y);await frame()}
+    await frame();await click(295,520);await click(765,192)
+    for(const [i,code] of Object.values(bindings).entries()){
+      await click(i>=6?940:460,209+(i%6)*51)
+      await page.keyboard.press(code);await frame()
+      assert.ok((await get()).live.endsWith('主键 '+code.slice(-1)))
+    }
+  }
+  await loadReplay(page,bindings?null:url,data,bindings)
   const snap=async id=>{
     const image=await page.evaluate(()=>document.querySelector('canvas').toDataURL('image/png').split(',')[1])
     await writeFile(out+'/'+id+'.png',Buffer.from(image,'base64'))
@@ -127,9 +143,9 @@ try{
   assert.match((await get()).live,/home 继续历险/)
   await key('Enter')
   // Walk to the fallen photograph at the final station.
-  await page.keyboard.down('ArrowRight')
+  await page.keyboard.down(bindings?.right||'ArrowRight')
   await page.evaluate(()=>{for(let i=0;i<111;i++)window.drawNext()})
-  await page.keyboard.up('ArrowRight');await key('e')
+  await page.keyboard.up(bindings?.right||'ArrowRight');await key(bindings?.talk||'e')
   assert.match((await get()).live,/撤回原图/)
   if(!ending)await key('ArrowRight')
   await key('Enter');await key('Escape')
@@ -140,7 +156,7 @@ try{
   if(detour){
     const run=relayTape(both.save)
     assert.equal(run.run.rounds.length,8)
-    await loadReplay(page,null,run)
+    await loadReplay(page,null,run,bindings)
     const markers=new Map()
     for(const [n,id] of run.log){
       if(id==='book'||id==='relay')markers.set(n+9,id)
@@ -162,7 +178,7 @@ try{
     assert.match(extra['record-print'].name,/八将连战/)
     extra.relay={rounds:run.run.rounds,frames:run.frames,record:final.save.relayBest,hits:run.run.hits,replies:run.run.replies}
   }
-  const report={channel,version:browser.version(),order,ending,sha256,seconds:sec,frames:data.frames,events:data.events.length,transitionSamples:changes.size,errors,unexpected,...state,
+  const report={channel,bindings,version:browser.version(),order,ending,sha256,seconds:sec,frames:data.frames,events:data.events.length,transitionSamples:changes.size,errors,unexpected,...state,
     photo:downloaded.suggestedFilename(),size:png.length,both:both.save.endings,extra}
   await writeFile(out+'/report.json',JSON.stringify(report,null,2))
   assert.equal(errors.length+unexpected.length,0)

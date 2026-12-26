@@ -185,5 +185,5 @@ export function album(a,ui,button,corner){
   a.wrap(open?text:hint,884,350,300,20,33,C.paper,'left')
   if(open)a.text('小王  ·  '+faces[ui.mood],1035,461,18,C.teal)
   for(let i=0;i<ui.menu.length;i++)button(a,ui,i,1035,516+i*65,286,51,'solid')
-  if(!ui.input.touchMode)a.text('← →  翻看底片       ↑ ↓  选择操作       '+ui.keys.jump+'  确认       '+ui.keys.pause+'  返回',640,685,18,C.paper)
+  if(!ui.input.touchMode)a.text(ui.navKeys.left+' '+ui.navKeys.right+'  翻看底片       '+ui.navKeys.up+' '+ui.navKeys.down+'  选择操作       '+ui.navKeys.jump+'  确认       '+ui.navKeys.pause+'  返回',640,685,18,C.paper)
 }

@@ -53,7 +53,7 @@ function meter(a,g,t,hit) {
   if(p.charge) a.line(117,100,117+171*p.charge/.78,100,C.teal,3.8)
   if(p.reply>0){
     a.rect(107,101,179,39,6,'#3c1713ea','#ffd37f',1.4)
-    a.text('回锋  ·  '+hit+'  挥笔',196,118,18,'#fff3c4')
+    a.text('回锋  ·  '+hit+'  挥笔',196,118,18,'#fff3c4','center','body',161)
     a.box(112,134,169*p.reply/1.35,3,'#ffcb66')
   }
 }
@@ -163,7 +163,7 @@ export function renderScene(a,g,t,ui) {
       if(!touch){
         a.fade(0,620,W,100,[[0,'#06132100'],[1,'#020915ea']])
         a.save();a.shadow(0,2,2)
-        a.text(text,640,668,21,'#fff0ce')
+        a.text(text,640,668,21,'#fff0ce','center','body',810)
         a.text('['+inputs.map+'] 城图',49,669,17,'#b2cbd1','left')
         a.text('['+inputs.pause+'] 暂停',1234,669,17,'#b2cbd1','right')
         a.restore()

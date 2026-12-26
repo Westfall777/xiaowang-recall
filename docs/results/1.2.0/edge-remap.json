@@ -1,0 +1,204 @@
+{
+  "channel": "msedge",
+  "sha256": "074cc0cc04c5d4f93071a892a9066fde73d30d66ad5ee24942254220bf54ac4c",
+  "checks": [
+    [
+      "fresh profile",
+      "home 开始历险"
+    ],
+    [
+      "click 295,520",
+      "settings 操作方案"
+    ],
+    [
+      "click 765,192",
+      "bindings 向左 主键 ←"
+    ],
+    [
+      "g",
+      "bindings 城图 主键 G"
+    ],
+    [
+      "p",
+      "bindings 暂停 主键 P"
+    ],
+    [
+      "h",
+      "bindings 城图 副键 H"
+    ],
+    [
+      "q",
+      "bindings 暂停 副键 Q"
+    ],
+    [
+      "Escape",
+      "bindings 城图 主键 G"
+    ],
+    [
+      "reload",
+      "home 开始历险"
+    ],
+    [
+      "Enter",
+      "intro "
+    ],
+    [
+      "Escape",
+      "雾灯渡 "
+    ],
+    [
+      "Tab",
+      "雾灯渡 "
+    ],
+    [
+      "m",
+      "雾灯渡 "
+    ],
+    [
+      "g",
+      "map "
+    ],
+    [
+      "h",
+      "雾灯渡 "
+    ],
+    [
+      "q",
+      "pause 继续游戏"
+    ],
+    [
+      "Escape",
+      "雾灯渡 "
+    ],
+    [
+      "p",
+      "pause 继续游戏"
+    ],
+    [
+      "pause menu",
+      "pause 游戏设置"
+    ],
+    [
+      "Enter",
+      "settings 操作方案"
+    ],
+    [
+      "Enter",
+      "bindings 向左 主键 ←"
+    ],
+    [
+      "click 772,427",
+      "bindings 城图 主键 P"
+    ],
+    [
+      "Escape",
+      "settings 操作方案"
+    ],
+    [
+      "Escape",
+      "pause 继续游戏"
+    ],
+    [
+      "Escape",
+      "雾灯渡 "
+    ],
+    [
+      "p",
+      "map "
+    ],
+    [
+      "h",
+      "雾灯渡 "
+    ],
+    [
+      "g",
+      "pause 继续游戏"
+    ],
+    [
+      "Escape",
+      "雾灯渡 "
+    ],
+    [
+      "q",
+      "pause 继续游戏"
+    ],
+    [
+      "pause menu",
+      "pause 游戏设置"
+    ],
+    [
+      "Enter",
+      "settings 操作方案"
+    ],
+    [
+      "Enter",
+      "bindings 向左 主键 ←"
+    ],
+    [
+      "click 772,427",
+      "bindings 恢复默认"
+    ],
+    [
+      "Escape",
+      "settings 操作方案"
+    ],
+    [
+      "Escape",
+      "pause 继续游戏"
+    ],
+    [
+      "Escape",
+      "雾灯渡 "
+    ],
+    [
+      "reload after reset",
+      "home 继续历险"
+    ],
+    [
+      "Enter",
+      "雾灯渡 "
+    ],
+    [
+      "p",
+      "雾灯渡 "
+    ],
+    [
+      "g",
+      "雾灯渡 "
+    ],
+    [
+      "h",
+      "雾灯渡 "
+    ],
+    [
+      "q",
+      "雾灯渡 "
+    ],
+    [
+      "Tab",
+      "map "
+    ],
+    [
+      "m",
+      "雾灯渡 "
+    ],
+    [
+      "Escape",
+      "pause 继续游戏"
+    ]
+  ],
+  "screens": [
+    "settings",
+    "default",
+    "capture",
+    "custom",
+    "conflict",
+    "hud",
+    "swapped",
+    "reset-confirm",
+    "restored"
+  ],
+  "errors": [],
+  "requests": [],
+  "passed": true
+}

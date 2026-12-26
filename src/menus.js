@@ -1,3 +1,4 @@
+import { drawBindings } from './keyEditor.js'
 import { H,W,clamp,clock } from './core.js'
 import { C,drawStar } from './paint.js'
 import { intro,cast,endings,fighter } from './cast.js'
@@ -38,9 +39,9 @@ function corner(a,ui,label='返回') {
   ui.area(14,7,161,66,()=>ui.back())
 }
 function footer(a,ui){
-  const k=ui.keys
+  const k=ui.navKeys
   if(ui.input.touchMode)return
-  a.text('方向键选择      '+k.jump+'  确认      '+k.pause+'  返回',640,681,18,'#b6c9c9')
+  a.text(k.up+' '+k.down+'  选择      '+k.jump+'  确认      '+k.pause+'  返回',640,681,18,'#b6c9c9')
 }
 function wordmark(a,t) {
   const c=a.c
@@ -95,9 +96,10 @@ function title(a,ui){
   const list=ui.menu
   for(let i=0;i<list.length;i++)button(a,ui,i,302,(s?387:362)+i*53,300,51)
   if(!ui.input.touchMode) {
-    const k=ui.keys
+    const k=ui.navKeys
     a.save();a.shadow()
-    a.text(k.up+' '+k.down+'  选择       '+k.jump+' / '+(ui.input.last==='gamepad'?k.talk:'Enter')+'  确认',303,671,17,'#cfdfde')
+    const confirm=k.jump===k.talk?k.jump:k.jump+' / '+k.talk
+    a.text(k.up+' '+k.down+'  选择       '+confirm+'  确认',303,671,17,'#cfdfde','center','body',536)
     a.restore()
   }
   if(!ui.storageOK)a.text('无法写入存档，进度只在本次打开时有效。',925,663,18,C.gold)
@@ -123,8 +125,8 @@ function pause(a,ui){
 }
 function settings(a,ui){
   const o=ui.options
-  const values=[o.alt?'WASD  +  J K L':'方向键  +  Z X C',o.music,o.fx,o.shake?'开启':'关闭',o.tips?'开启':'关闭',o.gentle?'开启':'关闭']
-  const info=['切换两套键盘布局，手柄与触控不受影响。','调整背景音乐的音量。','调整打击、脚步和菜单的音量。','关闭画面震动和受击时的全屏闪光。','显示沿途的按键提醒。','额外三封生命，受击后无敌更久。随时可改。','也可按 F 在窗口和全屏之间切换。','把进度带到另一台设备，或找回上一次存档。','保存设置并返回。']
+  const values=[o.customKeys&&!o.preset?'自定义':o.alt?'WASD':'方向键',o.music,o.fx,o.shake?'开启':'关闭',o.tips?'开启':'关闭',o.gentle?'开启':'关闭']
+  const info=['左右切换布局，按确认键自定义键鼠和手柄。','调整背景音乐的音量。','调整打击、脚步和菜单的音量。','关闭画面震动和受击时的全屏闪光。','显示沿途的按键提醒。','额外三封生命，受击后无敌更久。随时可改。','也可按 Alt + 回车在窗口和全屏之间切换。','把进度带到另一台设备，或找回上一次存档。','保存设置并返回。']
   a.sheet(265,45,750,603)
   a.brush('游戏设置',640,106,50)
   a.rhythm(640,152,248)
@@ -133,6 +135,16 @@ function settings(a,ui){
     const active=i===ui.sel
     a.rect(337,y-22,606,44,3,active?'#275050':'#102d3a')
     a.text(ui.menu[i],369,y,21,active?C.gold:C.paper,'left')
+    if(i===0){
+      a.text('‹',508,y-1,32,C.gold);a.text(values[0],590,y,20,active?C.gold:C.paper)
+      a.text('›',671,y-1,32,C.gold)
+      a.rect(715,y-18,214,36,5,active?'#ecc487':'#163c48',active?'#ffecc1':'#648187')
+      a.text('自定义按键  ›',822,y,19,active?C.ink:C.paper)
+      ui.area(333,y-24,164,48,()=>ui.choose(0),()=>ui.sel=0)
+      ui.area(497,y-24,201,48,x=>{ui.sel=0;ui.changeSettings(x<590?-1:1)},()=>ui.sel=0)
+      ui.area(698,y-24,249,48,()=>ui.choose(0),()=>ui.sel=0)
+      continue
+    }
     if(i===1||i===2){
       for(let j=0;j<10;j++)a.rect(671+j*17,y-7,13,14,1,j<values[i]?C.gold:'#457079')
       a.text(String(values[i]),866,y,19,C.paper)
@@ -186,7 +198,7 @@ function guide(a,ui){
   rows.forEach(([key,title,body],i)=>{
     const x=i>4?668:196,y=211+i%5*65
     a.rect(x,y-18,81,36,5,'#163c48','#5e8788')
-    a.text(key,x+40,y,20,C.teal)
+    a.text(key,x+40,y,20,C.teal,'center','body',74)
     a.brush(title,x+132,y,27,C.gold)
     a.text(body,x+183,y,18,C.paper,'left','body',243)
   })
@@ -223,7 +235,7 @@ function book(a,ui){
   button(a,ui,3,1058,560,105,50,'solid')
   if(available(s))drawStar(a,983,539,8+Math.sin(ui.t*3.1)*1.6,C.gold)
   corner(a,ui)
-  if(!ui.input.touchMode)a.text('← →  选择人物      ↑ ↓  选择操作      再战的首领生命提升 20%',640,678,18,C.paper)
+  if(!ui.input.touchMode)a.text(ui.navKeys.left+' '+ui.navKeys.right+'  选择人物      '+ui.navKeys.up+' '+ui.navKeys.down+'  选择操作      再战的首领生命提升 20%',640,678,18,C.paper)
 }
 
 function relayLine(a,ui,y,rounds=null){
@@ -371,7 +383,7 @@ function story(a,ui){
   a.brush(name,207,501,35,C.gold,'left')
   a.wrap(body,207,558,869,25,40,C.paper,'left')
   a.text((i+1)+' / '+lines.length,205,615,17,C.grey,'left')
-  a.text(ui.input.touchMode?'轻触继续  ›':ui.keys.jump+'  继续   ›',1078,607,19,C.teal,'right')
+  a.text(ui.input.touchMode?'轻触继续  ›':ui.navKeys.jump+'  继续   ›',1078,607,19,C.teal,'right')
   a.rect(1095,31,141,43,6,'#071422d8','#c79768')
   a.text('跳过剧情',1165,52,19,C.paper)
   ui.area(1065,12,200,80,()=>ui.skip())
@@ -390,7 +402,7 @@ function resultScreen(a,ui) {
     }else a.sprite('props',g.page.icon==='film'?8:0,347,410,105)
     a.brush(g.page.title,444,283,42,C.gold,'left')
     a.wrap(g.page.body,444,351,543,21,38,C.paper,'left')
-    a.text(ui.input.touchMode?'轻触继续  ›':ui.keys.jump+'  继续  ›',987,481,19,C.teal,'right')
+    a.text(ui.input.touchMode?'轻触继续  ›':ui.navKeys.jump+'  继续  ›',987,481,19,C.teal,'right')
   }else if(g.mode==='gift'){
     wash(a,.63)
     a.sheet(174,118,932,486)
@@ -405,7 +417,7 @@ function resultScreen(a,ui) {
     a.wrap('「'+d.out+'」',516,281,505,24,35,C.paper,'left')
     a.brush(d.gift,515,400,48,C.gold,'left')
     a.wrap(fillKeys(d.desc,ui.keys),518,460,523,21,30,C.paper,'left')
-    a.text(ui.input.touchMode?'轻触收下  ›':ui.keys.jump+'  收下  ›',1036,548,20,C.teal,'right')
+    a.text(ui.input.touchMode?'轻触收下  ›':ui.navKeys.jump+'  收下  ›',1036,548,20,C.teal,'right')
   }else if(g.mode==='lost'){
     wash(a,.67)
     a.sheet(215,73,850,570)
@@ -465,6 +477,7 @@ export function render(a,ui){
   else {
     base(a,ui)
     if(ui.pane==='settings')settings(a,ui)
+    if(ui.pane==='bindings')drawBindings(a,ui)
     if(ui.pane==='files'||ui.pane==='replace')files(a,ui)
     if(ui.pane==='book')book(a,ui)
     if(ui.pane==='relay')relayIntro(a,ui)

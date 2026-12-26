@@ -1,3 +1,5 @@
+import { cycleLayout,readBindings } from './bindings.js'
+import { KeyEditor } from './keyEditor.js'
 import { DT,clamp } from './core.js'
 import { Game,fresh,restore } from './game.js'
 import { cast,intro,endings } from './cast.js'
@@ -14,9 +16,10 @@ export class Controller {
     this.incoming=null
     const prefs=load(OPTIONS)||{}
     this.options={
-      alt:!!prefs.alt,music:clamp(Number(prefs.music??7),0,10),fx:clamp(Number(prefs.fx??8),0,10),
+      ...readBindings(prefs),alt:!!prefs.alt,music:clamp(Number(prefs.music??7),0,10),fx:clamp(Number(prefs.fx??8),0,10),
       shake:prefs.shake!==false,tips:prefs.tips!==false,gentle:this.progress?this.progress.gentle:!!prefs.gentle
     }
+    this.editor=null
     this.t=0;this.pane='home';this.sel=0
     this.areas=[];this.origin='home';this.letter=0;this.age=0
     this.game=null;this.lastMode='';this.book=0
@@ -29,6 +32,7 @@ export class Controller {
     }catch{this.storageOK=false}
   }
   get keys(){return this.input.names}
+  get navKeys(){return this.input.navNames||this.keys}
   get menu() {
     const s=this.progress,g=this.game
     switch(this.pane) {
@@ -36,6 +40,7 @@ export class Controller {
       case 'pause':return ['继续游戏',...(g?.practice?[]:['夜邮城图']),'招式手册','游戏设置',
         ...(g?.practice?[]:['合照底片']),g.relay?'重新连战':g.boss?'重试本战':'重回存档点',
         ...(g.boss&&!g.practice?['退回上一站']:[]),g.practice?'返回回执簿':'回到标题']
+      case 'bindings':return [this.editor.label]
       case 'settings':return ['操作方案','音乐音量','音效音量','画面震动','路上提示','轻松模式','全屏切换','存档管理','返回']
       case 'files':return ['导出存档','导入存档','恢复备份','返回']
       case 'replace':return ['保留当前','使用此存档']
@@ -94,7 +99,11 @@ export class Controller {
     this.dirty=0
   }
   sound(k){this.audio?.effect(k)}
-  show(pane,at=0) {this.pane=pane;this.age=0;this.sel=at;this.areas=[]}
+  show(pane,at=0) {
+    if(this.editor||pane==='bindings')this.input.clear()
+    this.editor=pane==='bindings'?new KeyEditor(this):null
+    this.pane=pane;this.age=0;this.sel=at;this.areas=[]
+  }
   returnHome() {
     if(this.game&&!this.game.practice)this.store(this.game.save)
     this.game=null
@@ -126,7 +135,7 @@ export class Controller {
   }
   changeSettings(delta) {
     const o=this.options,k=this.sel
-    if(k===0)o.alt=!o.alt
+    if(k===0){cycleLayout(o,delta);this.input.clear()}
     if(k===1)o.music=clamp(o.music+delta,0,10)
     if(k===2)o.fx=clamp(o.fx+delta,0,10)
     if(k===3)o.shake=!o.shake
@@ -196,6 +205,7 @@ export class Controller {
     const p=this.pane
     if(p==='home')return
     if(p==='album')this.show(this.albumOrigin,this.albumChoice)
+    else if(p==='bindings')this.show('settings')
     else if(p==='files')this.show('settings',7)
     else if(p==='replace'){this.incoming=null;this.show('files')}
     else if(p==='relay')this.openBook()
@@ -254,6 +264,7 @@ export class Controller {
     if(this.pane==='map'){this.travel();return}
     if(!item){this.advance();return}
     if(this.pane==='settings'){
+      if(which===0){this.sound('accept');this.show('bindings');return}
       let d=1
       if(which===1&&this.options.music===10||which===2&&this.options.fx===10)d=-10
       this.changeSettings(d);return
@@ -336,6 +347,7 @@ export class Controller {
     return false
   }
   uiInput(k) {
+    if(this.editor){this.editor.update(k);return}
     const g=this.game
     if(k.pause||(k.hit&&this.pane&&this.pane!=='home'&&!['intro','ending'].includes(this.pane))) {
       this.back();return

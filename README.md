@@ -8,7 +8,7 @@
 
 ## 开玩
 
-[下载 1.1.0](https://github.com/Westfall777/xiaowang-recall/releases/tag/v1.1.0) · [看 53 秒实机预览](https://github.com/Westfall777/xiaowang-recall/releases/download/v1.1.0/XiaoWang-Preview.mp4) · [保留的 1.0.0](https://github.com/Westfall777/xiaowang-recall/releases/tag/v1.0.0)
+[下载 1.2.0](https://github.com/Westfall777/xiaowang-recall/releases/tag/v1.2.0) · [看 1.1.0 的 53 秒实机预览](https://github.com/Westfall777/xiaowang-recall/releases/download/v1.1.0/XiaoWang-Preview.mp4) · [保留的 1.0.0](https://github.com/Westfall777/xiaowang-recall/releases/tag/v1.0.0)
 
 - **网页版** · 解压 `XiaoWang-Web.zip`，用电脑上的 Chrome 或 Edge 双击打开同名 HTML。素材、字体和配乐都在文件里。
 - **Windows x64** · 完整解压 `XiaoWang-Windows-x64.zip`，运行 `空洞骑士3 小王历险记.exe`，保留同目录文件。无需安装。
@@ -19,6 +19,20 @@
 | 群里已经七个人看过了 | 追上第一只送信的纸鸟 |
 | --- | --- |
 | ![两张照片上的撤回失败红章](docs/screens/intro.jpg) | ![雾灯渡的屋檐](docs/screens/pier.jpg) |
+
+## 自定义按键
+
+标题或暂停页打开「游戏设置」，在第一行点「自定义按键」或按回车。选择一个主键或副键，按下新的单键即可保存。按 Esc、切到其他窗口或等待 15 秒都可以取消录入。
+
+| 选择要改的格子 | 同时按几个键检查是否亮起 |
+| --- | --- |
+| ![自定义按键](docs/screens/bindings.png) | ![按键测试](docs/screens/binding-test.png) |
+
+- **键鼠** 支持字母、数字、小键盘、常用标点、方向键、空格、Shift、Tab、回车和鼠标左中右键等。左右 Shift 共用一个绑定，两个回车也共用一个绑定。鼠标在游戏中触发动作，在菜单中照常点选。
+- **手柄** 点「切换到手柄」改标准手柄按钮。左摇杆一直可移动。改键页固定用十字键、A 和 X 操作。在按键测试里长按 Start 一秒退出。
+- **冲突处理** 已有占用时先核对两个动作的预览，再决定是否交换。如果另一动作将失去最后一个按键，先给它换一个主键。选择已有副键，按退格或点「清除副键」可以移除。
+- **保存与恢复** 首次改动自动创建一套自定义键鼠方案，在「操作方案」一行按左右可以切换方向键、WASD 和自定义。重置只影响当前设备。键位只保存在本机，另行导入故事进度不会改变它。
+- **保留键** Esc 始终可暂停或返回。菜单中方向键和回车仍可导航和确认。改绑 F 后用 Alt + 回车切全屏。系统快捷键不参与改键。
 
 ## 小王的招式
 
@@ -34,7 +48,7 @@
 | 城图 | Tab 或 M | Tab 或 M | View |
 | 暂停、返回 | Esc | Esc | Start |
 
-F 切换全屏。横屏触控时，画面两侧会出现方向和动作按钮。可以在设置里更换键盘布局、调整音乐和音效、关闭震动提示或启用轻松模式。
+默认按 F 切换全屏。横屏触控时，画面两侧会出现方向和动作按钮。可以在设置里更换键盘布局、调整音乐和音效、关闭震动提示或启用轻松模式。
 
 - 长按跳得更高。打败东哥取得纸翼后，空中可以再跳一次。站在薄屋檐上按下方向加跳跃可以穿过。
 - 按上方向挥笔可以打到头顶。空中向下挥笔，击中飞鼓、敌人或尖刺会反弹，并恢复空中冲刺机会。
@@ -115,6 +129,7 @@ python tools/share.py
 - `src/world.js` 定义地图、平台、互动点、路线与解锁条件。`src/cast.js` 保存人物、台词、招式顺序和结局。
 - `src/game.js`、`src/hero.js`、`src/boss.js`、`src/traffic.js` 负责 120 Hz 固定步长模拟。展示层使用同一组站位和预警范围。连续挑战和存档文件分别由 `src/relay.js`、`src/saves.js` 处理。
 - `src/paint.js` 保存图集帧与锚点，`src/photos.js` 负责合照。新增文字时可用 `python tools/fonts.py <字体目录>` 重新生成字体子集，需要 fonttools、brotli 和两份 OFL 原字体 `MaShanZheng-Regular.ttf`、`NotoSansSC.ttf`。
+- `npm run verify:bindings` 在正式网页端回归改键、冲突、保存、模拟手柄与多键高亮。`npm run verify:custom` 从界面改完 12 个主键再重载，跑主线、镜中支线和连战。
 - `npm run verify`、`npm run verify:controls` 需要本机 Chrome，切到 Edge 时在 PowerShell 先设 `$env:PW_CHANNEL='msedge'`。`npm run verify:story` 从标题跑两种路线。`npm run verify:side` 加入镜中支线和八将连战。`npm run verify:saves` 模拟跨浏览器配置迁移。`npm run verify:windows` 从实际 ZIP 解压验证。`npm run preview` 录制正式游戏，需要 FFprobe 和支持 libx264 的 FFmpeg。
 - [测试步骤与结果](docs/验收.md) · [美术与声音制作记录](docs/美术与声音制作记录.md) · [字体许可](assets/fonts/)
 

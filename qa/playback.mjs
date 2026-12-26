@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 
-export async function loadReplay(page,url,data){
+export async function loadReplay(page,url,data,bindings){
   // Advance the browser's rendering clock one 60 Hz slot at a time. No access to
   // game code/state, no debug build, no setting a save, health or position.
   await page.addInitScript(()=>{
@@ -22,8 +22,8 @@ export async function loadReplay(page,url,data){
   else await page.reload()
   await page.waitForFunction(()=>document.querySelector('canvas[data-ready]'),null,{polling:100,timeout:15000})
   assert.equal(await page.evaluate(()=>typeof window.$qa),'undefined')
-  await page.evaluate(events=>{
-    const mapping={left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',down:'ArrowDown',jump:'KeyZ',hit:'KeyX',dash:'KeyC',talk:'Enter',heal:'KeyA',cast:'KeyS',map:'Tab',pause:'Escape'}
+  await page.evaluate(({events,bindings})=>{
+    const mapping=bindings||{left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',down:'ArrowDown',jump:'KeyZ',hit:'KeyX',dash:'KeyC',talk:'Enter',heal:'KeyA',cast:'KeyS',map:'Tab',pause:'Escape'}
     const map=new Map(events)
     let down=[]
     window.playRange=([a,b])=>{
@@ -39,5 +39,5 @@ export async function loadReplay(page,url,data){
       }
       return document.querySelector('#live').textContent
     }
-  },[...data.events,[data.frames,[]]])
+  },{events:[...data.events,[data.frames,[]]],bindings})
 }

@@ -1,0 +1,227 @@
+{
+  "channel": "chrome",
+  "simulatedPad": true,
+  "sha256": "074cc0cc04c5d4f93071a892a9066fde73d30d66ad5ee24942254220bf54ac4c",
+  "checks": [
+    [
+      "left 295,520",
+      "settings 操作方案"
+    ],
+    [
+      "left 765,192",
+      "bindings 向左 主键 ←"
+    ],
+    [
+      "left 940,413",
+      "bindings 城图 主键 请按下新键"
+    ],
+    [
+      "pad 10",
+      "bindings 城图 主键 请按下新键"
+    ],
+    [
+      "blur cancelled capture",
+      "bindings 城图 主键 Tab"
+    ],
+    [
+      "left 1055,413",
+      "bindings 城图 副键 请按下新键"
+    ],
+    [
+      "left 772,436",
+      "bindings 城图 副键 —"
+    ],
+    [
+      "left 940,413",
+      "bindings 城图 主键 请按下新键"
+    ],
+    [
+      "right 640,330",
+      "bindings 城图 主键 鼠标右"
+    ],
+    [
+      "left 940,464",
+      "bindings 暂停 主键 请按下新键"
+    ],
+    [
+      "middle 640,330",
+      "bindings 暂停 主键 鼠标中"
+    ],
+    [
+      "left 460,464",
+      "bindings 挥笔 主键 请按下新键"
+    ],
+    [
+      "left 640,330",
+      "bindings 挥笔 主键 鼠标左"
+    ],
+    [
+      "left 520,589",
+      "bindings 按键测试，Esc 返回"
+    ],
+    [
+      "Escape",
+      "bindings 按键测试"
+    ],
+    [
+      "left 280,589",
+      "bindings 向左 主键 ←"
+    ],
+    [
+      "standard pad",
+      "bindings 城图 主键 View"
+    ],
+    [
+      "A held through capture",
+      "bindings 城图 主键 请按下新键"
+    ],
+    [
+      "g",
+      "bindings 城图 主键 请按下新键"
+    ],
+    [
+      "pad 10",
+      "bindings 城图 主键 L3"
+    ],
+    [
+      "left 520,589",
+      "bindings 按键测试，Esc 返回"
+    ],
+    [
+      "long Start exits test",
+      "bindings 按键测试"
+    ],
+    [
+      "Enter",
+      "intro "
+    ],
+    [
+      "Escape",
+      "雾灯渡 "
+    ],
+    [
+      "m",
+      "雾灯渡 "
+    ],
+    [
+      "Tab",
+      "雾灯渡 "
+    ],
+    [
+      "pad 8",
+      "雾灯渡 "
+    ],
+    [
+      "right 640,330",
+      "map "
+    ],
+    [
+      "pad 10",
+      "雾灯渡 "
+    ],
+    [
+      "pad 10",
+      "map "
+    ],
+    [
+      "Escape",
+      "雾灯渡 "
+    ],
+    [
+      "right 640,330",
+      "map "
+    ],
+    [
+      "right 640,330",
+      "雾灯渡 "
+    ],
+    [
+      "middle 640,330",
+      "pause 继续游戏"
+    ],
+    [
+      "middle 640,330",
+      "雾灯渡 "
+    ],
+    [
+      "pad 9",
+      "pause 继续游戏"
+    ],
+    [
+      "Enter",
+      "settings 操作方案"
+    ],
+    [
+      "Enter",
+      "bindings 向左 主键 ←"
+    ],
+    [
+      "left 280,589",
+      "bindings 向左 主键 ←"
+    ],
+    [
+      "left 773,589",
+      "bindings 恢复默认按键 取消"
+    ],
+    [
+      "left 772,427",
+      "bindings 恢复默认"
+    ],
+    [
+      "Escape",
+      "settings 操作方案"
+    ],
+    [
+      "Escape",
+      "pause 继续游戏"
+    ],
+    [
+      "Escape",
+      "雾灯渡 "
+    ],
+    [
+      "pad 10",
+      "雾灯渡 "
+    ],
+    [
+      "right 640,330",
+      "map "
+    ],
+    [
+      "pad 8",
+      "雾灯渡 "
+    ]
+  ],
+  "highlights": {
+    "idle": [],
+    "keyboard-mouse": [
+      "right",
+      "jump",
+      "hit",
+      "map"
+    ],
+    "release-one-button": [
+      "right",
+      "jump",
+      "hit"
+    ],
+    "released": [],
+    "gamepad": [
+      "left",
+      "hit",
+      "map"
+    ],
+    "short-start": [
+      "pause"
+    ]
+  },
+  "screens": [
+    "keyboard-mouse",
+    "gamepad",
+    "gamepad-hud",
+    "keyboard-mouse-hud"
+  ],
+  "errors": [],
+  "requests": [],
+  "passed": true
+}

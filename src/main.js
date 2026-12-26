@@ -32,15 +32,23 @@ async function boot(){
       else await document.documentElement.requestFullscreen({navigationUI:'hide'})
     } catch{ui.message('当前窗口不支持全屏，请使用浏览器的全屏功能。')}
   }
+  function suspend(){
+    if(ui.editor?.capture||ui.editor?.testing)ui.editor.cancel()
+    ui.askPause()
+    if(ui.audio.ctx?.state==='running')ui.audio.ctx.suspend().catch(()=>{})
+  }
   const input=ui.input=new Input(canvas,ui.options,{
     unlock:()=>ui.audio.unlock(), fullscreen:ui.fullscreen,
-    blur:()=>{ui.askPause();if(ui.audio.ctx?.state==='running')ui.audio.ctx.suspend().catch(()=>{})},
+    editor:()=>ui.editor,
+    inMenu:()=>!!ui.pane||!['play','announce'].includes(ui.game?.mode),
+    canClose:action=>(action==='map'||action==='pause')&&ui.pane===action,
+    blur:suspend,
     canMove:()=>!ui.pane&&ui.game?.mode==='play',
     click:(x,y)=>ui.click(x,y),hover:(x,y)=>ui.hover(x,y)
   })
   window.addEventListener('pagehide',()=>{if(ui.game&&!ui.game.practice)ui.store(ui.game.save)})
   const portrait=matchMedia('(orientation:portrait) and (pointer:coarse)')
-  portrait.addEventListener('change',()=>{if(portrait.matches){input.clear();ui.askPause()}})
+  portrait.addEventListener('change',()=>{if(portrait.matches){input.clear();suspend()}})
   let then=performance.now(), elapsed=0
   let manual=false
   function paintFrame(){

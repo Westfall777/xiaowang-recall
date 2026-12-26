@@ -1,0 +1,18 @@
+{
+  "channel": "msedge",
+  "version": "159.0.4402.78",
+  "sha256": "074cc0cc04c5d4f93071a892a9066fde73d30d66ad5ee24942254220bf54ac4c",
+  "errors": [],
+  "unexpected": [],
+  "title": "home 开始历险",
+  "resumed": {
+    "before": "pier",
+    "after": "pier",
+    "point": [
+      262,
+      589
+    ]
+  },
+  "touch": "pause 继续游戏",
+  "portraitPause": "pause 继续游戏"
+}

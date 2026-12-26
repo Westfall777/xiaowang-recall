@@ -1,11 +1,13 @@
 {
-  "name": "xiaowang-recall", "private": true, "type": "module", "version": "1.1.0",
+  "name": "xiaowang-recall", "private": true, "type": "module", "version": "1.2.0",
   "description": "空洞骑士3 小王历险记",
   "scripts": {
     "build": "node tools/build.mjs",
     "dev": "node tools/serve.mjs",
     "test": "node --test qa/*.test.mjs",
     "verify": "node qa/browser.mjs",
+    "verify:bindings": "node qa/remap.mjs && node qa/remap-devices.mjs",
+    "verify:custom": "node qa/replay.mjs west --side --custom",
     "verify:controls": "node qa/devices.mjs",
     "verify:story": "node qa/replay.mjs west && node qa/replay.mjs east",
     "verify:side": "node qa/replay.mjs west --side && node qa/replay.mjs east --side",

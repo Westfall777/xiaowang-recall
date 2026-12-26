@@ -105,7 +105,11 @@ try{
   await tap(65,40)
   assert.match(await inspect(mobile),/雾灯渡/)
   await mobile.setViewportSize({width:390,height:844})
+  // The CSS overlay may be visible before the browser has delivered a
+  // matchMedia change. Check the game actually paused before rotating back.
   assert.equal(await mobile.locator('#turn').isVisible(),true)
+  await mobile.waitForFunction(()=>document.querySelector('#live').textContent.startsWith('pause '),null,{timeout:2000})
+  report.portraitPause=await inspect(mobile)
   await mobile.setViewportSize({width:844,height:390})
   await mobile.waitForTimeout(380)
   assert.match(await inspect(mobile),/pause/)
