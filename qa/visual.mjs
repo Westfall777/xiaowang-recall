@@ -1,0 +1,57 @@
+import { chromium } from 'playwright'
+import { TITLE } from '../src/core.js'
+import { mkdir } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
+
+const browser=await chromium.launch({channel:process.env.PW_CHANNEL||'chrome',args:['--autoplay-policy=no-user-gesture-required']})
+const p=await browser.newPage({viewport:{width:1280,height:720}})
+const out='work/captures'
+await mkdir(out,{recursive:true})
+p.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,300))})
+p.on('pageerror',e=>console.error(e.message,e.stack?.slice(0,460)))
+try{
+  await p.goto(pathToFileURL('work/test/'+TITLE+'.html').href)
+  await p.waitForSelector('canvas[data-ready]',{timeout:13000})
+  await p.evaluate(()=>window.$qa.manual(true))
+  const capture=async name=>{
+    const bytes=await p.evaluate(()=>{window.$qa.paintFrame();return document.querySelector('canvas').toDataURL().split(',')[1]})
+    await (await import('node:fs/promises')).writeFile(out+'/'+name+'.png',Buffer.from(bytes,'base64'))
+  }
+  const command=str=>p.evaluate(str)
+  await p.evaluate(()=>{window.testUI=window.$qa.ui;window.testUI.t=4.12})
+  await capture('home')
+  for(const pane of ['book','settings','guide','intro']){
+    await command('testUI.show("'+pane+'")')
+    await capture(pane)
+  }
+  await p.evaluate(()=>{const u=testUI;u.letter=0;u.show('intro');u.skip();u.game.fade=0})
+  await capture('first')
+  for(const r of ['pier','court','bamboo','lens','climb','tide','sky']){
+    await p.evaluate(r=>{
+      const g=testUI.game;g.enter(r)
+      g.fade=g.roomStamp=0;g.prompts()
+      if(r==='pier') {g.cam.x=410;g.p.x=806;g.p.floor=null;g.p.y=407;g.p.vy=-70}
+    },r)
+    await capture(r)
+  }
+  await p.evaluate(()=>testUI.map())
+  await capture('map')
+  await p.evaluate(()=>testUI.show(''))
+  for(const r of ['east','chen','dog','tang','king','sea','owl','sun']){
+    await p.evaluate(r=>{const g=testUI.game;g.enter(r);g.modeTime=1.18;g.fade=0},r)
+    if(r==='sun'||r==='east')await capture('intro-'+r)
+    await p.evaluate(()=>{
+      const g=testUI.game
+      g.setMode('play')
+      for(let i=0;i<101;i++)g.step({held:{right:true},pressed:{},released:{}})
+    })
+    await capture('arena-'+r)
+  }
+  await p.evaluate(()=>{const g=testUI.game;g.die();g.modeTime=1;testUI.detectMode()})
+  await capture('lost')
+  await p.evaluate(()=>{const g=testUI.game;g.retry();g.win();testUI.detectMode()})
+  await capture('gift')
+  await p.evaluate(()=>{testUI.show('end');testUI.ending=1})
+  await capture('end')
+  console.log('Captured to',out)
+}finally{await browser.close()}

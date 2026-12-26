@@ -1,0 +1,133 @@
+import { Controller } from '../src/controller.js'
+import { readPad } from '../src/core.js'
+import { fight,pulse } from './runner.mjs'
+import { count } from '../src/world.js'
+import { fileURLToPath } from 'node:url'
+import { mkdirSync,writeFileSync } from 'node:fs'
+
+// All actions here are buttons available in the shipped game, sampled at 60 Hz.
+// Waypoints are landing targets, never written into the player or the save.
+const paths={
+  pier:[[830,589],[1220,480],[1484,362],[1700,244],[2010,589],[2350,589],[2500,589,'rest']],
+  bamboo:[[604,589],[875,393],[1220,280],[1540,446],[1900,455,'ride'],[2180,336],[2530,433],[2830,589],[2950,589,'rest']],
+  fans:[[490,589],[817,496],[1110,377],[1390,286],[1760,400],[2165,505,'ride'],[2495,398,'ride'],[2860,415],[3200,294],[3280,589,'rest']],
+  wall:[[560,438],[910,312],[1240,423],[1590,368],[1890,241],[2210,416],[2595,433],[2865,336,'ride'],[3200,430],[3395,589,'rest']],
+  lens:[[385,436],[650,277],[1000,378],[1380,448],[1770,348,'ride'],[2120,225],[2450,397],[2740,450],[2830,589,'rest']],
+  tide:[[429,589],[780,481,'ride'],[1080,375,'ride'],[1430,404],[1788,248],[2170,365,'ride'],[2505,459,'ride'],[2795,385],[3140,284],[3334,589,'rest']],
+  climb:[[347,1349],[594,1158],[987,1014],[1360,852],[950,725,'ride'],[557,601],[257,430],[585,311],[931,395],[1310,516],[1480,516,'rest']],
+  sky:[[548,440],[916,316],[1240,431,'ride'],[1552,351],[1912,225],[2175,436],[2570,336,'ride'],[2920,459],[3260,332],[3515,449],[3745,589,'rest']]
+}
+const stateKey = (g) => [g.room.id,g.mode,g.save.deaths].join('/')
+export function navigatorFor(order='west',end=1,log=()=>{}) {
+  let key='',f=0,room='',next=0,wait=0,tries=0,touched=false
+  return (ui,frame)=>{
+    if(ui.pane==='home'||ui.pane==='intro')return {talk:pulse(frame,19)}
+    if(ui.pane==='ending')return {talk:pulse(frame,62)}
+    const g=ui.game,p=g.p,r=g.room.id,a={}
+    if(stateKey(g)!==key){
+      key=stateKey(g)
+      log([frame,'mode',key,'hp',p.hp,'at',p.x|0,p.y|0,'photos',g.save.film.length])
+      if(r!==room){room=r;next=0;wait=0;tries=0;touched=false}
+    }
+    if(g.mode==='lost'){
+      next=0;tries=0
+      if(g.save.point&&g.room.boss<0)next=paths[r].length
+      return {talk:g.modeTime>.62&&pulse(frame,8)}
+    }
+    if(g.mode==='gift'||g.mode==='note')return {talk:g.modeTime>.62&&pulse(frame,9)}
+    if(g.mode==='choice')return {right:ui.sel!==end&&ui.age>.2,talk:ui.sel===end&&ui.age>.4}
+    if(g.boss){
+      if(g.mode==='announce'&&g.modeTime<.018)f=0
+      return fight(g,f++)
+    }
+    const steer=tx=>{
+      if(tx-p.x>14)a.right=true
+      if(tx-p.x< -14)a.left=true
+    }
+    if(r==='court'){
+      const target=count(g.save)===7?640:(!g.has(4)&&(order==='west'||g.has(6)))?212:1068
+      steer(target)
+      if(g.prompt?.type==='door'&&Math.abs(target-p.x)<48)a.talk=pulse(frame,6)
+      else if(target===640&&p.floor?.hard)a.jump=true
+      else if(!p.floor&&(p.vy<-90||p.jumps<2&&p.vy>0))a.jump=true
+      return a
+    }
+    if(!paths[r])return {right:true}
+    const path=paths[r]
+    if(next>=path.length)return {right:true}
+    const [tx,ty,kind]=path[next]
+    const fl=p.floor
+    const platform=g.platforms.find(z=>z.baseY===ty&&tx>=z.baseX&&tx<=z.baseX+z.w)
+    if(!platform)throw new Error('missing platform '+r+'/'+next)
+    const deltaX=platform.x-platform.baseX
+    const x=tx+deltaX, y=platform.y, dx=Math.abs(p.x-x)
+    if(wait>0){wait--;return {}}
+    if(fl===platform&&dx<(kind==='ride'?68:kind==='rest'?42:57)) {
+      if(kind==='rest'&&!touched&&g.prompt?.type==='rest'){
+        touched=true;wait=12;return {talk:true}
+      }
+      log([frame,'reach',r,next,p.x|0,p.y|0,p.hp])
+      next++;tries=0
+      return {}
+    }
+    if(g.caughtDir)return {}
+    steer(x)
+    const onSame=fl===platform
+    if(fl&&!onSame&&!p.stun){
+      const dy=p.y-y
+      if(!fl.hard&&dy<0&&dx<139&&p.x>=platform.x+18&&p.x<platform.x+platform.w-18){a.down=true;a.jump=true;return a}
+      if((dy>0&&dx<400-0.35*dy)||(dy<=0&&dx<400))a.jump=true
+      else if(p.x>fl.x+fl.w-49&&a.right||p.x<fl.x+49&&a.left)a.jump=true
+      if(a.jump&&tries++>8)throw new Error('stuck '+[r,next,p.x|0,p.y|0,g.save.film])
+    }
+    if(!fl) {
+      if(p.vy< -98)a.jump=true
+      if(p.vy>8&&p.jumps<2&&(dx>116||p.y>y-15))a.jump=true
+      if(p.vy>14&&p.jumps>=2&&dx>145&&!p.spentDash&&p.y<=y+8)a.dash=true
+      if(!g.has(0)&&p.vy> -70&&dx>145&&!p.spentDash&&p.y<=y+8)a.dash=true
+      if(p.y<y&&dx<28)a.jump=false
+    }
+    const close=g.foes.find(e=>e.hp>0&&Math.abs(e.x-p.x)<172&&Math.abs(e.y-p.y)<128)
+    if(close||g.shots.length)a.hit=pulse(frame,6)
+    if(close&&p.y<close.y-35&&!p.floor)a.down=true
+    return a
+  }
+}
+export function journey({order='west',ending=1,verbose=false,limit=18500}={}) {
+  const ui=new Controller()
+  ui.write=()=>{}
+  ui.input={names:{}}
+  const log=[],events=[],route=[],modeLog=[]
+  const decide=navigatorFor(order,ending,line=>{
+    log.push(line)
+    if(verbose)console.log(line.join(' '))
+    if(line[1]==='mode')modeLog.push(line)
+  })
+  let prev={},n=0
+  try{
+    for(;n<limit&&ui.pane!=='end';n++){
+      const held=decide(ui,n)
+      const pad=readPad(held,prev)
+      if(Object.keys(pad.pressed).length+Object.keys(pad.released).length)events.push([n,Object.keys(held).filter(k=>held[k])])
+      ui.tick(pad);ui.tick({held,pressed:{},released:{}})
+      prev=held
+      const g=ui.game
+      if(g&&route.at(-1)!==g.room.id)route.push(g.room.id)
+      if(g?.save.deaths>8)break
+    }
+  }catch(e){console.error(e.message)}
+  const result={frames:n,mode:ui.pane||ui.game?.mode,save:ui.progress,stats:ui.game?.stats,route,modeLog,events}
+  if(result.mode!=='end'){
+    console.log('incomplete',log.slice(-10),ui.game?.p,ui.game?.boss)
+  }
+  return result
+}
+if(fileURLToPath(import.meta.url)===process.argv[1]){
+  const order=process.argv[2]||'west'
+  const data=journey({order,ending:order==='east'?0:1,verbose:process.argv.includes('--trace')})
+  mkdirSync('work',{recursive:true})
+  writeFileSync('work/'+order+'.json',JSON.stringify(data))
+  const {events,modeLog,...summary}=data
+  console.log(summary)
+  if(data.mode!=='end')process.exitCode=1
+}

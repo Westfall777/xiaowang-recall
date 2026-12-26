@@ -1,0 +1,14 @@
+/release/
+/work/
+/dist/
+/node_modules/
+/output/
+*.log
+*.tmp
+*.wav
+*.dat
+*.pdb
+*.zip
+.DS_Store
+Thumbs.db
+__pycache__/

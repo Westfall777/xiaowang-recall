@@ -1,0 +1,12 @@
+{
+  "name": "xiaowang-recall", "private": true, "type": "module", "version": "1.0.0",
+  "description": "空洞骑士3 小王历险记",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/serve.mjs",
+    "test": "node --test qa/*.test.mjs",
+    "verify": "node qa/browser.mjs",
+    "package": "npm run build && python tools/windows.py"
+  },
+  "devDependencies": {"esbuild":"0.28.2","playwright":"1.66.0"}
+}

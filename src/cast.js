@@ -1,0 +1,116 @@
+// A receipt always refers to the same actor, even if the two branches are taken in reverse.
+export const cast = [
+  {
+    name:'东哥', title:'盖章不看件', room:'东街驿', art:'couriers', row:0, color:'#ffa96b',
+    height:160, w:57, hp:45,
+    intro:'撤回？单号给我。什么，脸就是单号？',
+    out:'给你盖了个「加急」。可别说我没抬过你一手。',
+    gift:'折纸翼', desc:'空中再按一次 {jump}，可以二段跳。',
+    clue:'看章落在哪。跳开落点，再跳过地上那圈红印。',
+    book:'东哥每晚盖掉一桶印泥。今天这一章，盖在了撤回键上。',
+    moves:[['stamp','rush','stamp','stomp'], ['stomp','rush','stamp','rush']]
+  }, {
+    name:'小陈', title:'原图永存', room:'底片暗房', art:'couriers', row:1, color:'#9be3ff',
+    height:143, w:48, hp:62,
+    intro:'眼睛往上看。对，就这个！这张比上一张还好。',
+    out:'删了，真删了。你说的是哪台相机？',
+    gift:'紫光镜片', desc:'瞪眼的光束会穿过敌人，再多打一下。',
+    clue:'红框停止追踪再冲出去。金色底片可以挥笔打回。',
+    book:'每个快门里都关着一小段过去。小陈只挑你眨眼的那段。',
+    moves:[['snap','shot','leap','snap'], ['burst','snap','leap','burst']]
+  }, {
+    name:'狗', title:'谁动谁可疑', room:'守门石狮', art:'hounds', row:0, color:'#ffe790',
+    height:119, w:47, hp:54,
+    intro:'汪。（群名叫「都是自己人」，我怎么在里面？）',
+    out:'汪汪。（他把你的脸设成了开门密码。）',
+    gift:'飞毛腿', desc:'地面冲刺的冷却缩短，还能多冲一小段。',
+    clue:'趴低是要扑人。迎着它冲，或跳起来向下劈。',
+    book:'没有人知道它是谁拉进群的。它的备注就一个字，狗。',
+    moves:[['pounce','rush','bark','pounce'], ['pounce','turn','bark','turn']]
+  }, {
+    name:'唐狗', title:'御前复读', room:'落款戏台', art:'hounds', row:1, color:'#ffc675',
+    height:145, w:51, hp:69,
+    intro:'床前明月光，小王翻眼眶。好诗，再转三遍。',
+    out:'怪哉，你这一个白眼，怎么还分上下阕？',
+    gift:'一纸回风', desc:'下劈弹起时多得一滴墨，空中冲刺也会重置。',
+    clue:'扇风会推人。迎风冲刺穿过去，等它收扇再还手。',
+    book:'卷宗里全是七字句。唯独那张照片底下，它写了八个哈。',
+    moves:[['fan','verses','gust','leap'], ['gust','fan','verses','gust','leap']]
+  }, {
+    name:'王狗', title:'群主的盾', room:'金铃宫', art:'regent', row:0, color:'#ebd680',
+    height:177, w:68, hp:60,
+    intro:'我们都姓王。今天，必须有一个改群昵称。',
+    out:'你赢了。以后群里叫我「小王的狗」可还行？',
+    gift:'金铃护封', desc:'生命上限增加一封。',
+    clue:'金盾挡正面。越过头顶打背后，或等它撞墙露出肚皮。',
+    book:'它活了三百年，直到昨晚才知道群主可以转让。',
+    moves:[['shield','stomp','shield','bark'], ['shield','stamp','shield','shield','stomp']]
+  }, {
+    name:'海黎芬', title:'深海长语音', room:'潮声礼堂', art:'regent', row:1, color:'#ffafe1',
+    height:179, w:59, hp:72, flying:true,
+    intro:'听完这条语音我就删。很短的，五十九秒。',
+    out:'刚才那条没声，我再录一遍。小王？人呢？',
+    gift:'潮汐墨囊', desc:'凝神回信只需要两滴墨。',
+    clue:'泡泡慢慢漂，能用笔打碎。看水柱的空隙，跳到身下上挑。',
+    book:'从前海底有回声。后来，人们才听出那是她在重新录音。',
+    moves:[['tide','pearls','dive','pearls'], ['tide','dive','tide','pearls']]
+  }, {
+    name:'斯特恩', title:'凌晨两点整', room:'停摆钟楼', art:'oracle', row:0, color:'#cebbff',
+    height:174, w:58, hp:83, flying:true,
+    intro:'撤回时限两分钟。按我的表算，你上个月就迟到了。',
+    out:'是表停了。我一直不舍得让那一分钟过去。',
+    gift:'偷来的一秒', desc:'挥笔连击更快。命中第三笔时多造成一点伤害。',
+    clue:'钟针先停再飞。红线亮起后换位置，借冲刺穿过针阵。',
+    book:'钟楼每次经过两点都会停顿一下。那是他们拍合照的时间。',
+    moves:[['clock','dive','needle','clock'], ['time','needle','dive','time','clock']]
+  }, {
+    name:'阿兹尔', title:'万印之主', room:'千印天穹', art:'oracle', row:1, color:'#ffd276',
+    height:218, w:71, hp:174, flying:true,
+    intro:'全城只剩一份了。猜猜看，是谁按下了「再印一张」？',
+    out:'是你自己。你在背面写着，等大家再见面时，记得带上它。',
+    gift:'仅此一张', desc:'最后一张照片落在了你手里。',
+    clue:'三重印各有破绽。先找光柱的缺口，再把金印打回独眼。',
+    book:'它替这座城保存每一份舍不得删除的东西，包括那些撤回的消息。',
+    moves:[
+      ['script','lotus','dive','stamp'],
+      ['clock','script','lotus','time','dive'],
+      ['edict','sun','time','script','dive','sun']
+    ]
+  }
+]
+export const intro = [
+  ['小王','凌晨一点五十九分。我往群里发了个表情包。'],
+  ['小王','不对。怎么是我自己的脸？！'],
+  ['夜班信使','你点了撤回。夜邮城却已经印好了七份。'],
+  ['夜班信使','去拿回七张回执吧。天亮前，印神手里还有最后一张。']
+]
+export const endings = [
+  [
+    ['小王','长按。撤回。确认。'],
+    ['夜班信使','所有人都没收到那张表情包。夜邮城安静了整整一秒。'],
+    ['小陈','兄弟们，照片我没存。刚才他撤回的过程，我录屏了。'],
+    ['小王','……群主，把我踢了吧。']
+  ],[
+    ['小王','算了。最后这一张，寄给大家。'],
+    ['夜班信使','照片背面多了一行字。下回拍合照，一个也不许少。'],
+    ['东哥','收到。'],
+    ['小陈','收到。'],
+    ['狗','汪。'],
+    ['小王','行了行了。下回你们谁也不准睁眼。']
+  ]
+]
+export const strips = [
+  '拍照前，东哥说喊到三。结果他喊了「一、二、茄子」。',
+  '一小片沾着口水的底片。背后按着一枚爪印。',
+  '唐狗在合照边上写了七言绝句，把小王那颗痣当成句号。',
+  '王狗原本在最前排。后来它叼走了三脚架。',
+  '小陈的自拍杆伸得太长。十个人，只拍到了两个鼻孔。',
+  '海黎芬说，笑不出来的时候，把那条语音倒过来听。',
+  '钟停的那刻，每个人都在笑。连举着相机的人也在画面里。',
+  '背后是小王的字。这是我们上次到齐的日子。'
+]
+export const bestiary = [
+  ['印泥团','蹲下后蹦起来咬人。把它当落脚点，向下出笔。'],
+  ['灯笼蝠','拍两次翅膀再俯冲。抬头一笔，灯灭。'],
+  ['退件箱','定时吐出金色信封。挥笔寄回去，邮费到付。']
+]
