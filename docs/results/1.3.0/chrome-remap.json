@@ -1,6 +1,6 @@
 {
-  "channel": "msedge",
-  "sha256": "074cc0cc04c5d4f93071a892a9066fde73d30d66ad5ee24942254220bf54ac4c",
+  "channel": "chrome",
+  "sha256": "6392b9b353b36fc794eaa71843e1db7c5de4a3cead1051a47f3419c123c6938e",
   "checks": [
     [
       "fresh profile",
@@ -12,7 +12,7 @@
     ],
     [
       "click 765,192",
-      "bindings 向左 主键 ←"
+      "bindings 向左 主键 A"
     ],
     [
       "g",
@@ -84,7 +84,7 @@
     ],
     [
       "Enter",
-      "bindings 向左 主键 ←"
+      "bindings 向左 主键 A"
     ],
     [
       "click 772,427",
@@ -132,7 +132,7 @@
     ],
     [
       "Enter",
-      "bindings 向左 主键 ←"
+      "bindings 向左 主键 A"
     ],
     [
       "click 772,427",

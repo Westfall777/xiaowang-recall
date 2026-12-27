@@ -1,6 +1,6 @@
 // Physics and UI share a fixed 16:9 coordinate system. All time values are seconds.
 export const W = 1280, H = 720, FLOOR = 589, DT = 1 / 120
-export const TITLE = '空洞骑士3 小王历险记'
+export const TITLE = '小王历险记'
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi))
 export const lerp = (a, b, t) => a + (b - a) * t
 export const smooth = t => t * t * (3 - 2 * t)

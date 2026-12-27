@@ -1,11 +1,11 @@
 {
-  "html": "074cc0cc04c5d4f93071a892a9066fde73d30d66ad5ee24942254220bf54ac4c",
-  "archive": "2f67a604930434f9b92421b6bf33dcbe6a168011fd7d6666b1a0b21faf251634",
+  "html": "6392b9b353b36fc794eaa71843e1db7c5de4a3cead1051a47f3419c123c6938e",
+  "archive": "00532de2c2788747ee4c571f3fe9ab40fb956b2963769cd730d8b0058f2e26ca",
   "errors": [],
   "unexpected": [],
-  "framesIn850ms0": 64,
+  "framesIn850ms0": 60,
   "url": "midnightmail://game/index.html",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "fresh": "home 开始历险",
   "customMap": "bindings 城图 主键 G",
   "save": {
@@ -23,7 +23,7 @@
     "read": [],
     "endings": [],
     "deaths": 0,
-    "elapsed": 1.0999999999999985,
+    "elapsed": 1.0499999999999987,
     "gentle": false,
     "best": {},
     "bossTimes": {},
@@ -36,7 +36,7 @@
     "mirrorBest": 0,
     "relayBest": 0
   },
-  "framesIn850ms1": 59,
+  "framesIn850ms1": 61,
   "returning": "home 继续历险",
   "reloaded": {
     "version": 1,
@@ -53,7 +53,7 @@
     "read": [],
     "endings": [],
     "deaths": 0,
-    "elapsed": 1.9499999999999955,
+    "elapsed": 2.1416666666666617,
     "gentle": false,
     "best": {},
     "bossTimes": {},

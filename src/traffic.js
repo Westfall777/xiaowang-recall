@@ -114,15 +114,15 @@ export function hazardsStep(g,dt) {
       }
       const targets=g.boss?[g.boss]:g.foes
       for(const target of targets) {
-        if(target.hp<=0||!overlaps(box,target.x,target.y-target.h*.5,target.w,target.h*.5))continue
+        if(target.vanished||target.hp<=0||!overlaps(box,target.x,target.y-target.h*.5,target.w,target.h*.5))continue
         const memory=s.hit?.get(target)
         if(memory&&(memory.n>=2||s.age-memory.t<.075))continue
         const amount=memory?2:s.damage
-        const ok=target===g.boss?damageBoss(g,amount,s.origin):g.hitFoe(target,amount,sign(s.vx))
+        const ok=target===g.boss?damageBoss(g,amount,s.origin,false,false,s.express&&s.type==='return'):g.hitFoe(target,amount,sign(s.vx))
         if(!ok||!s.through){ s.dead=true;break }
         s.hit.set(target,{n:memory?2:1,t:s.age})
       }
-    }else if(overlaps(box,p.x,p.y-38,14,32)) {
+    }else if(!s.passive&&overlaps(box,p.x,p.y-38,14,32)) {
       if(g.hurt(s.x,false,true)&&s.type!=='wave')s.dead=true
     }
   }

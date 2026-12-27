@@ -1,4 +1,4 @@
-import { W,H,DT,clamp,lerp,within,empty } from './core.js'
+import { W,H,DT,clamp,lerp,within,empty,smooth } from './core.js'
 import { cast,strips } from './cast.js'
 import { rooms,roomFor,layout,count,hpCap,sealed,marked,mirrorReady,goal } from './world.js'
 import { heroStep,newPlayer,hurt } from './hero.js'
@@ -70,7 +70,7 @@ export class Game {
     this.bannerText=null
     this.boss=null
     this.wind=0;this.shake=0;this.hitStop=0;this.flash=0;this.t=0;this.modeTime=0
-    this.pending={};this.pendingAim=null;this.pendingDown=null;this.pendingDir=null
+    this.pending={};this.pendingAim=null;this.pendingDown=null;this.pendingDir=null;this.pendingRelease=false
     this.fightTime=0
     this.assisted=!!s.gentle
     this.ignoreDirection=.09
@@ -83,7 +83,10 @@ export class Game {
     if(r.id==='court') {
       x=from==='west'?345:from==='east'?935:from==='heaven'?640:639
     }
-    if(from==='cross')x=r.doors[0][0]+85
+    if(from==='cross'){
+      const gate=r.doors.find(d=>d[4]==='seen')
+      x=gate[0]+85;y=gate[1]
+    }
     if(from==='side'){
       const gate=r.doors.find(d=>d[4]==='side')
       x=gate[0];y=gate[1]
@@ -110,7 +113,7 @@ export class Game {
       this.p.ink=previous.ink
     }
     if(!this.boss && (r.id==='court'||from==='travel'))this.p.hp=hpCap(s)
-    this.cam={x:clamp(x-W*.5,0,r.width-W),y:clamp(y-491,0,r.height-H)}
+    this.cam={x:clamp(x-W*.5,0,r.width-W),y:clamp(y-451,0,r.height-H),level:y,look:0}
     this.persist()
   }
   travel(id) {
@@ -333,22 +336,24 @@ export class Game {
       this.hitStop-=dt
       Object.assign(this.pending,input.pressed)
       if(input.pressed.hit||input.pressed.cast){
-        this.pendingAim={up:!!input.held.up,down:!!input.held.down}
+        this.pendingAim={x:Number(!!input.held.right)-Number(!!input.held.left),up:!!input.held.up,down:!!input.held.down}
         delete this.pending[input.pressed.hit?'cast':'hit']
       }
-      if(input.pressed.jump)this.pendingDown=!!input.held.down
+      if(input.pressed.jump){this.pendingDown=!!input.held.down;this.pendingRelease=false}
+      if(input.released.jump)this.pendingRelease=true
       if(input.pressed.dash)this.pendingDir=Number(!!input.held.right)-Number(!!input.held.left)
       return
     }
-    if(Object.keys(this.pending).length){
+    if(this.pendingRelease||Object.keys(this.pending).length){
       if(input.pressed.hit||input.pressed.cast){
         delete this.pending.hit;delete this.pending.cast
         this.pendingAim=null
       }
       input={...input,aim:this.pendingAim,jumpDown:input.pressed.jump?null:this.pendingDown,
         dashDir:input.pressed.dash?null:this.pendingDir,
+        released:this.pendingRelease&&!input.pressed.jump?{...input.released,jump:true}:input.released,
         pressed:{...this.pending,...input.pressed}}
-      this.pending={};this.pendingAim=null;this.pendingDown=null;this.pendingDir=null
+      this.pending={};this.pendingAim=null;this.pendingDown=null;this.pendingDir=null;this.pendingRelease=false
     }
     // Falling must not spend an entire life bar on one unbroken direction press.
     // A deliberate jump, dash, direction reversal or release restores control.
@@ -377,8 +382,19 @@ export class Game {
     for(const f of this.platforms) {
       if(!f.dx&&!f.dy)continue
       const x=f.x,y=f.y
-      f.x=f.baseX+f.dx*Math.sin(this.t*2*Math.PI/f.period)
-      f.y=f.baseY+f.dy*Math.sin(this.t*2*Math.PI/f.period)
+      if(f.lift){
+        // Stay up through one full jump. Stepping back on keeps the car at the top.
+        f.hold=p.floor===f?1.16:Math.max(0,f.hold-dt)
+        if(f.hold){
+          if(!f.travel)this.sound('tick')
+          f.travel=Math.min(1,f.travel+dt)
+        }else f.travel=Math.max(0,f.travel-dt)
+        f.y=f.baseY-f.dy*smooth(f.travel)
+      }else{
+        const phase=Math.sin(this.t*2*Math.PI/f.period)
+        f.x=f.baseX+f.dx*phase
+        f.y=f.baseY+f.dy*phase
+      }
       f.mx=f.x-x;f.my=f.y-y
     }
     this.wind=0
@@ -387,7 +403,19 @@ export class Game {
       bossStep(this,dt)
     } else foesStep(this,dt)
     if(this.mode!=='play')return
+    const previousX=p.x,falls=this.stats.falls
     heroStep(this,input,dt)
+    // Roofs remain pass-through. A raised stone pier has two solid faces:
+    // a low dash stops at the wall instead of disappearing behind the tiles.
+    if(!this.boss&&r.blocks.length>1){
+      for(const f of this.platforms){
+        if(!f.hard||p.y<=f.y)continue
+        if(previousX<=f.x-11&&p.x>f.x-11)p.x=f.x-11
+        else if(previousX>=f.x+f.w+11&&p.x<f.x+f.w+11)p.x=f.x+f.w+11
+        else continue
+        p.vx=p.knock=0
+      }
+    }
     if(this.mode!=='play')return
     if(this.boss)contactBoss(this)
     else contactFoes(this)
@@ -401,9 +429,20 @@ export class Game {
       this.collect()
       this.prompts()
     }
-    const aimX=clamp(p.x-W*.5+p.face*78,0,r.width-W)
-    const aimY=clamp(p.y-451,0,r.height-H)
+    // Retain a stable horizon over short hops. Look toward the next landing
+    // on a long descent, or let a stationary player inspect a shaft by hand.
+    const aimX=clamp(p.x-W*.5+clamp(p.vx*.23,-118,118),0,r.width-W)
+    const look=p.floor&&Math.abs(p.vx)<26?Number(!!input.held.down)-Number(!!input.held.up):0
+    this.cam.look=look?clamp(this.cam.look+look*dt,-.65,.65):0
+    const offset=Math.sign(this.cam.look)*Math.max(0,Math.abs(this.cam.look)-.18)*366
+    this.cam.level=p.floor?p.y:clamp(this.cam.level,p.y-48,p.y+104)
+    const aimY=clamp(this.cam.level-451+offset+clamp((p.vy-400)*.21,0,135),0,r.height-H)
     this.cam.x=lerp(this.cam.x,aimX,1-Math.exp(-dt*6.55))
     this.cam.y=lerp(this.cam.y,aimY,1-Math.exp(-dt*7.25))
+    if(this.stats.falls!==falls){
+      this.cam.level=p.y
+      this.cam.x=clamp(p.x-W*.5,0,r.width-W)
+      this.cam.y=clamp(p.y-451,0,r.height-H)
+    }
   }
 }

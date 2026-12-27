@@ -55,9 +55,9 @@ try{
   const {page,frames,key,live,read,snap}=source
   assert.match(await live(),/开始历险/)
   await key('Enter');await key('Escape');await frames(18)
-  await page.keyboard.down('ArrowRight')
+  await page.keyboard.down(old?'ArrowRight':'KeyD')
   await frames(22)
-  await page.keyboard.up('ArrowRight')
+  await page.keyboard.up(old?'ArrowRight':'KeyD')
   await key('e')
   const prior=await read()
   assert.deepEqual(prior.point,[262,589])

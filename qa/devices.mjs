@@ -61,6 +61,7 @@ try{
   await page.mouse.click(295,520)
   await tick(280);assert.match(await read(),/settings 操作方案/)
   await key('ArrowRight')
+  await key('ArrowLeft')
   await key('s');assert.match(await read(),/音乐音量/)
   await key('a')
   await key('s');await key('d')
@@ -89,7 +90,7 @@ try{
   report.simulatedPad=true
   report.audio=await page.evaluate(()=>({
     decoded:measure.decoded.sort((a,b)=>a-b),peak:measure.peak,state:measure.ctx?.state}))
-  assert.equal(report.audio.decoded.length,3)
+  assert.equal(report.audio.decoded.length,6)
   assert.equal(report.audio.state,'running')
   assert.ok(report.audio.peak>.01&&report.audio.peak<=1)
   await page.keyboard.down('a')

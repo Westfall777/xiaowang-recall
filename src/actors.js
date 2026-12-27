@@ -3,6 +3,7 @@ import { pose } from './hero.js'
 import { fighter } from './cast.js'
 import { moves,guard } from './boss.js'
 import { C,drawStar } from './paint.js'
+import { houndArt,foldMail,pawFlare } from './houndArt.js'
 
 function shadow(a,x,y,r,alpha=.35){
   const c=a.c
@@ -35,7 +36,8 @@ function bossArt(a,g,t){
   const knock=b.frame===3,flip=b.face===1&&b.id!==7
   const z=d.height*[1,1.01,1,.83][b.frame]
   const lift=d.flying&&!knock?Math.sin(t*3.2)*4:0
-  shadow(a,x,Y,d.w*.98,clamp(.35-(Y-y)/520,.09,.34))
+  if(!b.vanished)shadow(a,x,Y,d.w*.98,clamp(.35-(Y-y)/520,.09,.34))
+  if(b.id===2){houndArt(a,b,t);return}
   if(b.id===7){
     const r=149+Math.sin(t*1.66)*9
     c.save();c.translate(x,y-z/2)
@@ -53,7 +55,7 @@ function bossArt(a,g,t){
     const p=amt
     const q=.65+.33*Math.sin(b.timer*24)
     a.glow(x,y-z*.47,z*.93,target,q*.65)
-    if(['rush','pounce','turn','shield'].includes(m)){
+    if(['rush','turn','shield'].includes(m)){
       const x2=b.tx
       a.line(x,y-30,x2,Y-30,'#290818cb',8)
       a.line(x,y-30,x2,Y-30,'#ff7c56',3)
@@ -84,7 +86,6 @@ function bossArt(a,g,t){
     c.restore()
   }
   let scale=z
-  if(b.id===2&&b.frame===2)scale*=.90
   if(b.frame===3&&b.id===6)scale*=.83
   if(b.state==='act'&&m==='shield')scale*=.90
   const offset=(wind?-Math.sin(amt*Math.PI)*.085*b.face:0)
@@ -134,12 +135,23 @@ function bossArt(a,g,t){
 
 function danger(a,z) {
   const {x,y,w,h,kind}=z
+  if(kind==='paw'){pawFlare(a,z);return}
   const hot=z.time<=0
   const ratio=hot?1:clamp(1-z.time/z.delay,0,1)
-  const color=kind==='tide'?'#73efff':kind==='time'||kind==='mirror'?'#e9b0ff':kind==='sun'?'#ffbd50':'#ff7863'
+  const color=kind==='exposure'?'#73d6ff':kind==='seal'?'#ffac43':kind==='tide'?'#73efff':kind==='time'||kind==='mirror'?'#e9b0ff':kind==='sun'?'#ffbd50':'#ff7863'
   const c=a.c
   c.save()
-  if(!hot) {
+  if(!hot&&kind==='exposure'){
+    a.box(x,y,w,h,color+'35')
+    a.line(x,y+h*ratio,x+w,y+h*ratio,'#b8f4ff',3)
+    a.rect(x,y,w,h,1,null,'#abe6ff',1.5)
+  }else if(!hot&&kind==='seal'){
+    a.fade(x,y,w,h,[[0,'#ff8e3112'],[1,'#ff5f2966']])
+    const edge=x===0?x+w:x
+    a.line(edge,y,edge,y+h,'#ffba70',4)
+    a.line(edge,y,edge,y+h*ratio,'#fff8ca',6)
+    for(let i=x+26;i<x+w-10;i+=60)a.diamond(i,y+h*ratio,6,'#ffda89')
+  }else if(!hot) {
     a.box(x,y,w,h,color+'42')
     c.setLineDash([15,7])
     a.rect(x,y,w,h,0,null,'#ffbd81',2)
@@ -184,11 +196,11 @@ function projectile(a,s) {
     c.scale(Math.sign(s.vx),1)
     a.draw([-31,23,4,-32,-4,-11,18,-22,9,-4,27,-11,13,23],'#f15332','#ffd694',3,true)
     a.draw([-14,22,12,-8,2,22],C.paper)
-  }else if(gold){
+  }else if(gold||type==='ember'){
     c.rotate(.38*Math.sin(age*7))
     a.rect(-18,-12,36,25,3,color,'#603340',2)
     a.draw([-17,-11,0,3,17,-11],null,'#75402d',2.5)
-    a.circle(0,2,4,'#c64221')
+    a.circle(0,2,4,type==='ember'?'#fff1cc':'#c64221')
     drawStar(a,15,-12,6)
   }else if(type==='bubble'){
     a.circle(0,0,r,'#e674d7b5','#ffd2f4',2.5)
@@ -230,7 +242,9 @@ function slash(a,p) {
   if(dir==='down') c.rotate(Math.PI/2)
   if(p.combo===1)c.scale(1,-1)
   c.rotate(-.47+.96*u)
-  a.alpha(Math.sin(Math.PI*u)**.52)
+  // A point-blank hit pauses on the very first tick. Keep the initial stroke
+  // visible, then draw through and fade by the end of the active animation.
+  a.alpha(Math.sin(Math.PI*(.105+.895*u))**.52)
   for(const [r,k,col] of [[157,39,bright+'88'],[150,29,bright],[142,18,'#fffde9']]){
     c.beginPath()
     c.moveTo(11,-96)
@@ -242,9 +256,45 @@ function slash(a,p) {
   c.strokeStyle='#fffeda';c.lineWidth=3;c.stroke()
   c.restore()
 }
+// Pen tip offsets relative to the hand-painted cel pivots at the 105 px scale.
+const nib=[[43,-59],[51,-53],[48,-57],[50,-52],[44,-55],[44,-53],[45,-46],[43,-82],
+  [42,-59],[48,-29],[22,-93],[62,-42],[27,-106],[0,20],[38,-64],[5,-45]]
+function brushTrail(a,p,i){
+  if(p.stun||p.charge||p.rest)return
+  const c=a.c,[x,y]=nib[i]
+  if(p.slash||p.cast||p.reply||p.queue&&p.cool<.086){
+    const color=p.cast?'#d7abff':p.reply||p.attack?.reply&&p.slash?'#ffdf82':'#aaffef'
+    a.glow(x,y,p.slash?22:14,color,.76)
+    drawStar(a,x,y,p.slash?6:4,C.paper)
+  }
+  if(p.dash){
+    a.draw([x,y-2,x-76,y+6,x-144,y+5,x-52,y+8,x,y+2],'#ddfffbca')
+    return
+  }
+  if(!p.follow||p.slash||!p.attack||p.face!==p.attack.face)return
+  // The remaining ink dissipates independently of the live hitbox.
+  const k=p.follow/.075
+  const up=p.attack.dir==='up',down=p.attack.dir==='down'
+  const endX=up||down?13:92+22*k,endY=up?-135:down?37:p.combo===1?-87:-16
+  c.save()
+  a.alpha(k*.7)
+  c.beginPath();c.moveTo(x,y)
+  c.quadraticCurveTo(endX*.68+29,endY,endX,endY)
+  c.quadraticCurveTo(endX*.68+29+5*k,endY+6*k,x,y)
+  c.fillStyle=p.attack.reply||p.attack.strong?'#ffdb80':'#acfff6'
+  c.fill()
+  c.restore()
+}
 function actor(a,g,t) {
   const p=g.p, i=pose(p), x=p.x,y=p.y
   if(p.floor)shadow(a,x,y,43)
+  else {
+    let gap=315
+    for(const f of g.platforms)if(x>=f.x&&x<=f.x+f.w&&f.y>=y){
+      gap=Math.min(gap,f.y-y)
+    }
+    if(gap<315)shadow(a,x,y+gap,43-gap*.068,.35*(1-gap/315))
+  }
   if(p.charge) {
     a.glow(x,y-43,113,'#66ffcb',.8)
     const c=a.c
@@ -261,19 +311,35 @@ function actor(a,g,t) {
       drawStar(a,x+dx,y-51,7,C.gold)
     }
   }
-  const bob=(i===4||i===5)?Math.cos(t*3.3)*1.1:0
-  const alpha=p.inv>0&&!p.stun&&!p.dash?.64+.32*Math.sin(t*41):1
-  a.hero(i,x,y+bob,105,{flip:(p.slash?p.attack.face:p.face)<0,hit:p.stun>.1,alpha})
+  if(p.pivot&&p.floor&&!p.dash&&!p.stun){
+    const k=p.pivot/.09,f=-p.face
+    for(let j=0;j<3;j++){
+      const start=x+f*(12+(1-k)*43+j*8)
+      a.line(start,y-3-j*4,start+f*(11+j*6)*k,y-4-j*5,'#ffe2ad',1.9*k)
+    }
+  }
+  const idle=i===4||i===5
+  const face=p.slash?p.attack.face:p.face
+  const alpha=p.inv>0&&!p.stun&&!p.dash?.77+.20*Math.sin(t*32):1
+  const c=a.c
+  c.save()
+  c.translate(x+p.reach,y-p.lift)
+  c.rotate(p.lean+(idle?.013*Math.sin(t*3.3):0))
+  c.scale(face,1)
+  a.hero(i,0,0,105,{hit:p.stun>.12,alpha})
+  brushTrail(a,p,i)
+  c.restore()
   if(p.slash&&p.attack&&!p.dash&&!p.stun)slash(a,p)
   if(p.cast){
     a.glow(x+14*p.face,y-71,54,'#9b4bfd',.82)
-    a.line(x-25,y-71,x+41,y-76,'#edd8ff',3)
+    a.line(x-25*p.face,y-71,x+41*p.face,y-76,'#edd8ff',3)
   }
 }
 function effect(a,e){
   const k=e.life/e.total,u=1-k,x=e.x,y=e.y,c=a.c
   c.save();a.alpha(Math.min(1,k*2.4))
   switch(e.type){
+    case 'fold':case 'unfold':foldMail(a,e);break
     case 'evade':
       c.translate(x,y);c.scale(e.dir,1)
       a.glow(0,0,114,'#ffb93f',k*.7)

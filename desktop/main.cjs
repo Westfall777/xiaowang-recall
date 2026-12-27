@@ -3,7 +3,7 @@ const { app, BrowserWindow, Menu, protocol, screen, session }=require('electron'
 const { readFile }=require('node:fs/promises')
 const path=require('node:path')
 
-const title='空洞骑士3 小王历险记'
+const title='小王历险记'
 const location='midnightmail://game/index.html'
 app.setName(title)
 app.setAppUserModelId('XiaowangRecall.Game')

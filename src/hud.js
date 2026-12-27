@@ -1,3 +1,6 @@
+import { seaArt } from './sea.js'
+import { dukeArt } from './dukes.js'
+import { signatureArt } from './signature.js'
 import { W,H,clamp } from './core.js'
 import { C,drawStar } from './paint.js'
 import { fighter } from './cast.js'
@@ -115,7 +118,11 @@ export function renderScene(a,g,t,ui) {
   c.save()
   const j=ui.options.shake?g.shake:0
   c.translate(Math.round(-g.cam.x+j*.58*Math.sin(t*111)),Math.round(-g.cam.y+j*.6*Math.cos(t*137)))
-  street(a,g,t);actors(a,g,t)
+  street(a,g,t)
+  if(g.boss&&g.boss.hp>0)signatureArt(a,g,t)
+  if(g.boss?.hp>0&&[0,4].includes(g.boss.id))dukeArt(a,g,t)
+  if(g.boss?.hp>0&&[5].includes(g.boss.id))seaArt(a,g,t)
+  actors(a,g,t)
   c.restore()
   if(g.flash>.01&&ui.options.shake)a.box(0,0,W,H,g.p.stun?'#ff312324':'#cda6fa26')
   if(g.p.hp===1){

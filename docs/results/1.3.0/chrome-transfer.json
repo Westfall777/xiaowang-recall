@@ -1,7 +1,7 @@
 {
-  "channel": "msedge",
-  "previous": "d366d40710abd568d142e04480d9eb9bd52ddde524f3d155b886a3a9f5720b5d",
-  "html": "074cc0cc04c5d4f93071a892a9066fde73d30d66ad5ee24942254220bf54ac4c",
+  "channel": "chrome",
+  "previous": "074cc0cc04c5d4f93071a892a9066fde73d30d66ad5ee24942254220bf54ac4c",
+  "html": "6392b9b353b36fc794eaa71843e1db7c5de4a3cead1051a47f3419c123c6938e",
   "errors": [],
   "requests": [],
   "oldPoint": [

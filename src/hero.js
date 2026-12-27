@@ -7,6 +7,7 @@ export function newPlayer(x,y,face,save) {
     x,y,face, vx:0,vy:0, knock:0, hp:hpCap(save),ink:3, floor:null, lastSafe:[x,y],
     air:0,jumps:0,coyote:.10, buffer:0,jumpDown:false, dash:0, dashCD:0, dashDir:1, spentDash:false, drop:0,
     cool:0,slash:0,attack:null,queue:0,queuedAim:null,queuedKind:null,combo:0,chain:0,charge:0,cast:0,
+    follow:0,pivot:0,lean:0,reach:0,lift:0,
     dashBuffer:0,dashAim:0,canReply:false,reply:0,
     stun:0,inv:0,blink:0,run:0,foot:0,crush:0,rest:0
   }
@@ -19,6 +20,7 @@ function cut(g) {
   commitMove(g,'hit')
   p.reply=0
   p.slash=.183
+  p.follow=p.slash+.075
   p.cool=g.has(6)?.228:.277
   p.combo=p.chain>0?(p.combo+1)%3:0
   p.chain=.64
@@ -38,7 +40,7 @@ export function blade(p) {
   return [p.x+a.face*71,p.y-49,76,54]
 }
 export const overlaps=(box,x,y,hw,hh) => within(x,box[0],hw+box[2]) && within(y,box[1],hh+box[3])
-function bounce(g) {
+export function bounce(g) {
   const p=g.p
   p.vy=-781; p.floor=null; p.jumps=1; p.spentDash=false; p.coyote=0
   g.spark(p.x,p.y+15,'#bffff2',12)
@@ -70,7 +72,7 @@ export function checkBlade(g) {
     }
   }
   const b=g.boss, power=a.reply?4:a.strong?3:2
-  if(b&&touched(b,b.x,b.y-b.h/2,b.w,b.h/2)){
+  if(b&&!b.vanished&&touched(b,b.x,b.y-b.h/2,b.w,b.h/2)){
     if(damageBoss(g,power,p.x,down,true)) landed=true
     if(a.dir==='side') p.knock=-a.face*92
   }
@@ -167,6 +169,15 @@ function jump(g) {
   if(!first) g.event('wings',p.x,p.y,0,.29)
 }
 
+// Preserve one tap through a dash cancel, including any outstanding weapon
+// recovery. A new tap replaces it, and cooldowns still set the attack rate.
+function actionWindow(p){
+  if(p.dash)return Math.max(p.dash+.073,p.cool+.025)
+  // Give directional changes and aerial chains a little extra lead time.
+  // A neutral repeated attack keeps its original timing.
+  const aim=p.queuedAim
+  return !p.stun&&(!p.floor||aim.x||aim.up||aim.down)?.155:.124
+}
 function move(g,keys,dt) {
   const p=g.p, held=keys.held
   const dir=Number(!!held.right)-Number(!!held.left)
@@ -180,12 +191,12 @@ function move(g,keys,dt) {
     p.air+=dt
   }
   if(keys.pressed.hit||keys.pressed.cast){
-    p.queue=Math.max(.124,p.dash+.073)
     p.queuedKind=keys.pressed.hit?'hit':'cast'
-    p.queuedAim=keys.aim||{up:!!held.up,down:!!held.down}
+    p.queuedAim=keys.aim||{x:dir,up:!!held.up,down:!!held.down}
+    p.queue=actionWindow(p)
   }
-  if(keys.pressed.dash&&p.dashCD<=.102&&p.stun<.10){
-    p.dashBuffer=.11
+  if(keys.pressed.dash&&p.dashCD<=.102&&p.stun<=.125){
+    p.dashBuffer=Math.max(.11,p.stun+.02)
     p.dashAim=keys.dashDir||dir||p.face
   }
   if(keys.pressed.jump){
@@ -194,7 +205,10 @@ function move(g,keys,dt) {
   }
   if(dir||p.buffer||p.queue||keys.pressed.dash||keys.pressed.cast||held.heal)p.rest=0
   if(!p.stun){
-    if(dir&&!p.dash&&!p.charge)p.face=dir
+    if(dir&&!p.dash&&!p.charge){
+      if(p.floor&&dir!==p.face&&Math.abs(p.vx)>170)p.pivot=.09
+      p.face=dir
+    }
     if(p.dashBuffer && !p.dashCD && (!p.spentDash||p.floor)) {
       const boosted=g.has(2)&&p.floor
       p.canReply=p.inv<=0
@@ -203,10 +217,10 @@ function move(g,keys,dt) {
       p.dashTotal=p.dashCD;commitMove(g,'dash')
       p.dashDir=p.face=dir||p.dashAim
       p.dashBuffer=0
-      if(p.queue)p.queue=p.dash+.075
+      if(p.queue)p.queue=actionWindow(p)
       if(p.buffer)p.buffer=p.dash+.065
       p.spentDash=true
-      p.vy=p.knock=p.charge=p.slash=p.cast=0
+      p.vy=p.knock=p.charge=p.slash=p.cast=p.follow=p.pivot=0
       p.inv=Math.max(p.inv,p.dash+.04)
       g.sound('dash')
       g.stats.dashes++
@@ -215,7 +229,10 @@ function move(g,keys,dt) {
     const tryJump=p.buffer&&!p.dash
     if(tryJump)jump(g)
     if((keys.released.jump||tryJump&&!p.buffer&&!held.jump)&&p.vy<-290)p.vy*=.44
-    if(p.queue&&p.queuedKind==='hit'&&!p.dash&&!p.cool) cut(g)
+    if(p.queue&&!p.dash&&!p.cool){
+      if(!dir&&p.queuedAim.x)p.face=p.queuedAim.x
+      if(p.queuedKind==='hit')cut(g)
+    }
     useInk(g,keys,dt)
   }
   if(p.dash>0) {
@@ -251,20 +268,25 @@ function move(g,keys,dt) {
   }
   p.floor=landing
   if(p.floor&&Math.abs(p.vx)>66&&!p.dash) {
-    p.run+=dt*Math.abs(p.vx)/85
-    if(!p.foot){g.sound('step');p.foot=.213}
+    // Cels 1 and 3 plant a foot. Match sound to distance, not a second timer.
+    const prev=Math.floor(p.run)
+    p.run=(p.run+dt*Math.abs(p.vx)/32)%4
+    if(!p.foot&&prev!==Math.floor(p.run)&&Math.floor(p.run)%2){
+      g.sound('step');p.foot=.14
+    }
   }
 }
 
 export function heroStep(g,keys,dt) {
   const p=g.p
-  for(const k of ['drop','cool','dash','dashCD','dashBuffer','reply','cast','stun','inv','chain','queue','slash','buffer','foot','crush','rest'])
+  for(const k of ['drop','cool','dash','dashCD','dashBuffer','reply','cast','stun','inv','chain','queue','slash','buffer','foot','crush','rest','follow','pivot'])
     p[k]=Math.max(0,p[k]-dt)
   p.blink+=dt
   if(p.blink>4.35)p.blink=0
   move(g,keys,dt)
   if(g.boss)p.x=clamp(p.x,34,g.room.width-34)
   checkBlade(g)
+  animate(p,dt)
 }
 
 export function hurt(g,x,fall=false,attack=false) {
@@ -293,7 +315,8 @@ export function hurt(g,x,fall=false,attack=false) {
     g.stats.falls++
   }
   p.hp--
-  p.charge=p.dash=p.cast=p.slash=p.rest=p.queue=p.buffer=p.dashBuffer=p.reply=0
+  p.charge=p.dash=p.cast=p.slash=p.rest=p.queue=p.buffer=p.dashBuffer=p.reply=p.follow=p.pivot=0
+  p.reach=p.lift=p.lean=0
   p.stun=fall?.13:.19
   p.inv=g.save.gentle?1.65:1.02
   if(!fall){p.knock=sign(p.x-x)*428;p.vy=-248;p.floor=null}
@@ -315,7 +338,56 @@ export function pose(p){
   }
   if(p.cast)return 10
   if(!p.floor)return p.vy<0?7:8
-  if(p.crush)return 6
-  if(Math.abs(p.vx)>74)return Math.floor(p.run*3.32)%4
+  if(p.pivot>.038||p.crush>.036)return 6
+  if(p.queue&&p.cool<.086)return 10
+  if(Math.abs(p.vx)>74)return Math.floor(p.run)
   return p.blink<.12?5:4
+}
+
+// The cels change immediately on input. Carry the body's momentum across the
+// cut on the 120 Hz clock, leaving the physical feet and blade boxes untouched.
+function animate(p,dt){
+  const speed=clamp(p.vx/376,-1,1)
+  let lean=0,reach=0,lift=0
+  if(p.stun){
+    lean=clamp(p.knock/428,-1,1)*.135
+    reach=lean*22
+  }else if(p.dash){
+    reach=p.dashDir*6
+    lean=p.dashDir*.044
+  }else if(p.slash){
+    const {face,dir,reply}=p.attack
+    const phase=1-p.slash/.183
+    const swing=Math.sin(phase*Math.PI)
+    if(dir==='side'){
+      reach=face*((reply?10:6)*swing-2)
+      lean=face*(p.combo===1?-1:1)*(.17*phase-.078)
+    }else{
+      lift=(dir==='up'?5:-3)*swing
+      lean=face*(phase-.5)*.14
+    }
+  }else if(p.cast){
+    reach=-p.face*5*Math.sin(p.cast/.29*Math.PI)
+    lean=reach*.013
+  }else if(!p.floor){
+    lean=speed*.047+p.face*clamp(p.vy/950,-1,1)*.051
+    lift=1.8*Math.max(0,1-Math.abs(p.vy)/400)
+  }else if(p.pivot){
+    reach=-p.face*4*p.pivot/.09
+    lean=p.face*.094
+  }else if(p.crush){
+    lean=speed*.075
+    lift=2*Math.sin(Math.PI*p.crush/.084)
+  }else if(!p.rest&&!p.charge&&Math.abs(p.vx)>74){
+    const stride=p.run*Math.PI
+    lift=Math.max(0,Math.sin(stride))*4
+    lean=speed*(.018+.029*Math.cos(stride))
+    reach=speed*1.9*Math.cos(stride)
+  }else if(p.follow){
+    lean=-p.attack.face*.055*p.follow/.075
+  }
+  const k=1-Math.exp(-dt*43)
+  p.reach+=(reach-p.reach)*k
+  p.lean+=(lean-p.lean)*k
+  p.lift+=(lift-p.lift)*k
 }

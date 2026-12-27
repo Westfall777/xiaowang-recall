@@ -52,7 +52,7 @@ async function boot(){
   let then=performance.now(), elapsed=0
   let manual=false
   function paintFrame(){
-    ui.audio.mix(ui.soundtrack())
+    ui.audio.mix(ui.soundtrack(),ui.soundScene())
     render(paint,ui)
     const label=(ui.pane||ui.game?.room?.name||'')+' '+(ui.menu[ui.sel]||'')
     if(live.textContent!==label)live.textContent=label

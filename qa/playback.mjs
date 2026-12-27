@@ -23,7 +23,7 @@ export async function loadReplay(page,url,data,bindings){
   await page.waitForFunction(()=>document.querySelector('canvas[data-ready]'),null,{polling:100,timeout:15000})
   assert.equal(await page.evaluate(()=>typeof window.$qa),'undefined')
   await page.evaluate(({events,bindings})=>{
-    const mapping=bindings||{left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',down:'ArrowDown',jump:'KeyZ',hit:'KeyX',dash:'KeyC',talk:'Enter',heal:'KeyA',cast:'KeyS',map:'Tab',pause:'Escape'}
+    const mapping=bindings||{left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',jump:'KeyK',hit:'KeyJ',dash:'KeyL',talk:'KeyE',heal:'KeyU',cast:'KeyI',map:'Tab',pause:'Escape'}
     const map=new Map(events)
     let down=[]
     window.playRange=([a,b])=>{

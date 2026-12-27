@@ -6,7 +6,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parents[1]
 release = root / 'release'
-title = '空洞骑士3 小王历险记'
+title = '小王历险记'
 html = release / (title+'.html')
 web = release / (title+'-网页版.zip')
 windows = release / (title+'-Windows-x64.zip')

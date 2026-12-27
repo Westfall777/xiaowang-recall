@@ -4,14 +4,13 @@ export const captions={
   left:'向左',right:'向右',up:'向上',down:'向下',jump:'跳跃',hit:'挥笔',
   dash:'冲刺',heal:'凝神',cast:'瞪眼',talk:'交互',map:'城图',pause:'暂停'
 }
-const arrows=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']
 const keys={
   left:['ArrowLeft'],right:['ArrowRight'],up:['ArrowUp'],down:['ArrowDown'],
   jump:['KeyZ','Space'],hit:['KeyX'],dash:['KeyC','Shift'],heal:['KeyA'],cast:['KeyS'],
   talk:['KeyE','Enter'],map:['Tab','KeyM'],pause:['Escape']
 }
-const wasd={...keys,left:['KeyA',arrows[0]],right:['KeyD',arrows[1]],up:['KeyW',arrows[2]],down:['KeyS',arrows[3]],
-  jump:['KeyK','Space'],hit:['KeyJ'],dash:['KeyL','Shift'],heal:['KeyU'],cast:['KeyI']}
+const wasd={...keys,left:['KeyA'],right:['KeyD'],up:['KeyW'],down:['KeyS'],
+  jump:['KeyK'],hit:['KeyJ'],dash:['KeyL','Shift'],heal:['KeyU'],cast:['KeyI']}
 const pad={
   left:['Pad14'],right:['Pad15'],up:['Pad12'],down:['Pad13'],
   jump:['Pad0'],hit:['Pad2'],dash:['Pad7','Pad4'],heal:['Pad1'],cast:['Pad3'],
@@ -42,7 +41,7 @@ export function supported(code,isPad=false){
 }
 export function layout(o,isPad=false){
   if(isPad)return o.padKeys||pad
-  return o.customKeys&&!o.preset?o.customKeys:o.alt?wasd:keys
+  return o.customKeys&&!o.preset?o.customKeys:o.alt===false?keys:wasd
 }
 export function validLayout(map,isPad=false){
   const seen=new Set()
@@ -65,7 +64,7 @@ export function readBindings(prefs){
   return safe
 }
 export function cycleLayout(o,delta){
-  const current=o.customKeys&&!o.preset?2:o.alt?1:0
+  const current=o.customKeys&&!o.preset?2:o.alt===false?0:1
   const n=o.customKeys?3:2,next=(current+delta+n)%n
   if(next===2)delete o.preset
   else{

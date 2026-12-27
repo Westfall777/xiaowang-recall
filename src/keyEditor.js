@@ -54,7 +54,7 @@ export class KeyEditor {
     }else {
       delete o.preset
       if(next)o.customKeys=next
-      else {delete o.customKeys;o.alt=false}
+      else {delete o.customKeys;o.alt=true}
     }
     const saved=this.ui.write(OPTIONS,o)
     this.notice(saved?notice:'无法写入本机，按键仅本次生效')
@@ -109,7 +109,7 @@ export class KeyEditor {
       this.testing=true;this.heldSince=null
     }else if(col===2){
       this.dialog={title:'恢复默认按键',ok:'恢复默认',next:null,
-        body:this.pad?'手柄将恢复为标准布局。':'键鼠将恢复为方向键和 Z X C 布局。',
+        body:this.pad?'手柄将恢复为标准布局。':'键鼠将恢复为 WASD 和 J K L 布局。',
         note:'当前设备的自定义按键会清除，游戏进度不受影响。'}
     }else this.ui.back()
   }

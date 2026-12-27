@@ -29,9 +29,9 @@ try{
       const canvas=document.querySelector('canvas')
       let t0=0, last=0,index=0
       const spans=[]
-      const events=[[0,'ArrowRight',true],[1040,'KeyZ',true],[1260,'KeyX',true],[1420,'KeyZ',false],
-        [1500,'KeyX',false],[1680,'KeyC',true],[1830,'KeyC',false],[2110,'KeyZ',true],[2290,'KeyX',true],
-        [2410,'KeyX',false],[2480,'KeyZ',false],[2640,'KeyS',true],[2720,'KeyS',false],[3140,'ArrowRight',false]]
+      const events=[[0,'KeyD',true],[1040,'KeyK',true],[1260,'KeyJ',true],[1420,'KeyK',false],
+        [1500,'KeyJ',false],[1680,'KeyL',true],[1830,'KeyL',false],[2110,'KeyK',true],[2290,'KeyJ',true],
+        [2410,'KeyJ',false],[2480,'KeyK',false],[2640,'KeyI',true],[2720,'KeyI',false],[3140,'KeyD',false]]
       function tick(now){
         if(last)spans.push(now-last)
         else t0=now

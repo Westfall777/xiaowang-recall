@@ -40,9 +40,10 @@ export function motes(a,t,accent,cam=0,quiet=false){
 export function vista(a,g,t){
   const r=g.room,[mist,light,shade]=palettes[r.art], cam=g.cam
   const tall=r.height>H
-  const dw=r.width>W?245:68, dh=tall?196:dw*H/W
-  const x=-(r.width>W?17+205*cam.x/(r.width-W):dw/2)
-  const y=tall?-(10+168*cam.y/(r.height-H)):-dh/2
+  // Preserve the painted skyline's aspect ratio as higher terraces come into view.
+  const dw=tall?348:r.width>W?245:68, dh=dw*H/W
+  const x=-(r.width>W?20+(dw-40)*cam.x/(r.width-W):dw/2)
+  const y=tall?-(10+(dh-20)*cam.y/(r.height-H)):-dh/2
   a.full(r.art,x,y,W+dw,H+dh)
   if(r.boss>=0||g.boss) {
     a.box(0,0,W,H,shade+'29')
@@ -90,9 +91,9 @@ export function vista(a,g,t){
     c.restore()
   }
   // Mail wires are a separate parallax layer. Do not obscure player space.
-  if(r.width>W&&!tall&&r.art!=='post'&&!r.side) {
+  if(r.width>W&&r.art!=='post'&&!r.side) {
     const c=a.c
-    c.save();c.translate(-(cam.x*.68)%694,0)
+    c.save();c.translate(-(cam.x*.68)%694,tall?54-cam.y*.34:0)
     for(let i=0;i<4;i++){
       const x=i*694, y=-15
       c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+347,138,x+694,y)
@@ -117,6 +118,75 @@ export function vista(a,g,t){
     }
     c.restore()
   }
+  if(tall){
+    // A separate plane of wind-blown scraps, petals or leaves above the valley.
+    const c=a.c
+    c.save()
+    for(let i=0;i<17;i++){
+      const [u,v,k]=dots[21+i],rise=r.art==='tidal'||r.art==='sky'
+      const x=((u*1530-cam.x*(.33+k*.33)+t*(28+k*35))%1530+1530)%1530-97
+      const y=((v*950+(rise?-1:1)*t*(39+k*33)-cam.y*.61)%950+950)%950-120
+      c.save();c.translate(x+12*Math.cos(t+v*90),y);c.rotate(2*u+t*(.45+k))
+      a.alpha(.32+k*.28)
+      c.scale(1,.22+Math.abs(.8*Math.sin(t*1.3+46*v)))
+      if(r.art==='garden'||r.art==='gallery'||r.art==='tidal'){
+        a.draw([-10,0,1,-3,8,0,-1,3],mist)
+        a.line(-7,0,4,0,light,1)
+      }else{
+        a.draw([-7,-5,7,-6,6,5,-7,3],light)
+        a.line(-5,-1,3,-3,shade,1.3)
+      }
+      c.restore()
+    }
+    c.restore()
+  }
+}
+
+// Recessed lattice windows make the long, solid faces read differently from the
+// open space under a thin roof. No lit bar extends out beyond the collision face.
+function gallery(a,r,f){
+  const [mist,light,shade]=palettes[r.art]
+  const {x,y,w}=f,deep=r.height-y
+  const n=Math.max(1,Math.floor((w-26)/121)),step=(w-26)/n
+  for(let i=0;i<n;i++){
+    const cx=x+13+step*(i+.5)
+    a.box(cx-step*.45,y+71,step*.90,deep-72,mist+'1d')
+    a.box(cx-step*.42,y+78,step*.84,deep-78,shade)
+    const top=y+125,lit=(i+Math.floor(x/11))%3!==1
+    a.rect(cx-26,top,52,78,15,lit?light+'76':mist+'42',mist+'47',2)
+    for(const s of [-14,0,14])a.line(cx+s,top+2,cx+s,top+76,shade,4)
+    for(const s of [15,25,53,63])a.line(cx-26,top+s,cx+26,top+s,shade,4)
+    if(lit)a.glow(cx,top+36,79,light,.16)
+    if(deep>315){
+      a.diamond(cx,y+272,27,null,mist+'42',2)
+      a.diamond(cx,y+272,20,null,mist+'30',1)
+      a.diamond(cx,y+272,8,mist+'31')
+    }
+  }
+  for(const u of [x+7,x+w-10])a.box(u,y+68,3,deep-68,mist+'56')
+}
+
+function rail(a,f,t){
+  // Blue ferries oscillate; the amber elevator only rises under the player's weight.
+  const glow=f.lift?'#ffcc75':'#87ffff'
+  const x=f.baseX+f.w*.5,y=f.baseY+14,c=a.c
+  const left=x-f.dx,right=x+f.dx,top=y-f.dy,base=f.lift?y:y+f.dy
+  c.save()
+  c.setLineDash([5,7]);c.lineDashOffset=t*-20
+  a.line(left,top,right,base,glow+'a3',2.5)
+  c.restore()
+  for(const [u,v] of [[left,top],[right,base]]){
+    a.diamond(u,v,7,'#0b1c27',glow,1.5)
+    a.diamond(u,v,2,glow)
+  }
+  if(f.lift){
+    for(const d of [-1,1]){
+      const u=x+d*(f.w/2-12)
+      a.line(u,top,u,base,glow+'83',1.5)
+      a.circle(u,top,5,'#1b1a25',glow,1.5)
+      a.circle(u,base,5,'#1b1a25',glow,1.5)
+    }
+  }
 }
 
 function floor(a,r,f,index) {
@@ -125,8 +195,9 @@ function floor(a,r,f,index) {
   if(f.hard) {
     const h=index===0?118:100
     a.box(x+4,y+18,w-8,r.height-y+22,shade)
-    const repeat=Math.ceil(w/1090)
-    for(let k=0;k<repeat;k++) a.tile(index,x+k*w/repeat-3,y-2,w/repeat+6,h)
+    if(r.height-y>230)gallery(a,r,f)
+    const repeat=Math.ceil(w/1090),fin=Math.min(1,w/repeat/800)
+    for(let k=0;k<repeat;k++)a.tile(index,x+k*w/repeat-3,y-2,w/repeat+6,h,0,fin)
     a.fade(x,y+28,w,r.height-y,[[0,shade+'00'],[.6,shade+'c0'],[1,shade+'fe']])
   } else {
     const edge=Math.min(45,w*.23), h=49
@@ -135,7 +206,12 @@ function floor(a,r,f,index) {
     a.tile(3,x+w-edge,y-2,edge,h,.83,1)
     if(f.dx||f.dy) {
       const x2=f.x+f.w/2
-      a.glow(x2,f.y+7,49,'#7bffff',.3)
+      a.glow(x2,f.y+7,49,f.lift?'#ffcb63':'#7bffff',.35)
+      if(f.lift){
+        a.line(x+6,y,x+w-6,y,'#ffe18d',4)
+        for(const u of [-10,0,10])a.draw([x2-7,y+15+u,x2,y+9+u,x2+7,y+15+u],null,'#fff1a1',2)
+        return
+      }
       for(const dir of [-1,1]) {
         if(f.dx)a.draw([x2+dir*7,y+8,x2+dir*16,y+15,x2+dir*7,y+22],null,'#befff7',2)
         else a.draw([x2-8,y+16+dir*5,x2,y+16+dir*12,x2+8,y+16+dir*5],null,'#befff7',2)
@@ -156,6 +232,7 @@ export function street(a,g,t){
       a.line(x,y,x+53,y,mist+'99',1.5)
     }
   }
+  for(const f of g.platforms)if((f.dx||f.dy)&&visible(f.x,f.y,350))rail(a,f,t)
   for(const f of g.platforms) {
     if(f.hard&&f.w>470) {
       for(let u=f.x+82;u<f.x+f.w-42;u+=340){

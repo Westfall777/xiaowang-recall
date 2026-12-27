@@ -46,31 +46,22 @@ function footer(a,ui){
 function wordmark(a,t) {
   const c=a.c
   c.save()
-  c.translate(303,173);c.rotate(-.044)
+  c.translate(302,187);c.rotate(-.053)
   a.shadow(1,5,5,'#010e18')
-  const g=c.createLinearGradient(0,-57,0,52)
-  g.addColorStop(0,'#fffef0');g.addColorStop(.65,'#ffefd0');g.addColorStop(1,'#e8ae69')
-  // Four large brush characters and a vermilion numeral hand-set on the same baseline.
-  for(const [i,ch] of Array.from('空洞骑士').entries()){
-    const x=-182+i*102
-    a.brush(ch,x,0,[116,109,115,111][i],g)
+  const gradient=c.createLinearGradient(0,-58,0,50)
+  gradient.addColorStop(0,'#fffef0');gradient.addColorStop(.65,'#ffefd0');gradient.addColorStop(1,'#e8ae69')
+  for(const [i,ch] of Array.from('小王历险记').entries()){
+    a.brush(ch,-199+i*99,[8,-4,5,0,8][i],[104,121,101,112,103][i],gradient)
   }
-  c.save();c.translate(226,-4);c.rotate(.14)
-  a.circle(0,0,50,'#911f1eef','#f4774e',2.9)
-  a.circle(0,0,45,null,'#ffc171ae',1.25)
-  a.brush('3',1,-1,92,'#fff5de')
+  c.translate(223,-56);c.rotate(.17)
+  a.rect(-20,-20,40,40,5,'#9c2822','#ef966d',2)
+  a.brush('邮',0,0,32,'#ffe9c0')
   c.restore()
-  c.restore()
-  a.save()
+  c.save()
   a.shadow(0,2,3)
-  for(const [i,ch] of Array.from('小王历险记').entries())a.brush(ch,192+i*55,275,47,'#ffd990')
-  for(const d of [-1,1]){
-    const start=302+d*152
-    a.line(start,275,start+d*63,275,'#e1bb7e',1.3)
-    a.diamond(start,275,4.5,C.gold)
-    a.diamond(start+d*63,275,2,C.gold)
-  }
-  a.restore()
+  a.rhythm(300,285,361)
+  a.sprite('props',5,302+Math.sin(t*1.2)*3,281+Math.cos(t*1.2)*2,33,{center:true,rot:-.22})
+  c.restore()
 }
 function title(a,ui){
   const t=ui.t

@@ -6,14 +6,28 @@ import { Game,fresh } from '../src/game.js'
 import { cycleLayout,keyAction,keyName,layout,menuNames,normalize,planBinding,primaryNames,readBindings,supported,validLayout } from '../src/bindings.js'
 import { OPTIONS } from '../src/saves.js'
 
+test('new keyboard defaults and reset use the same twelve commands, new normal saves have five slots',()=>{
+  const ui=new Controller()
+  const expected={left:['KeyA'],right:['KeyD'],up:['KeyW'],down:['KeyS'],jump:['KeyK'],hit:['KeyJ'],
+    dash:['KeyL','Shift'],heal:['KeyU'],cast:['KeyI'],talk:['KeyE','Enter'],map:['Tab','KeyM'],pause:['Escape']}
+  assert.deepEqual(layout(ui.options),expected)
+  assert.deepEqual(layout({}),expected)
+  assert.equal(new Game(fresh()).p.hp,5)
+  ui.input={clear(){},last:'keyboard'}
+  ui.write=()=>true
+  ui.options.alt=false
+  ui.show('bindings')
+  ui.editor.start(6,2);ui.editor.confirm(true)
+  assert.deepEqual(layout(ui.options),expected)
+})
 test('legacy directions, WASD, common shortcuts and normalized physical keys remain available',()=>{
   for(const alt of [false,true]){
     const o={alt}
     assert.ok(validLayout(layout(o)))
-    assert.equal(keyAction(o,'ArrowLeft'),'left')
+    assert.equal(keyAction(o,'ArrowLeft'),alt?undefined:'left')
     assert.equal(keyAction(o,'KeyA'),alt?'left':'heal')
     assert.equal(keyAction(o,alt?'KeyK':'KeyZ'),'jump')
-    for(const [code,k] of [['ShiftLeft','dash'],['ShiftRight','dash'],['Space','jump'],['Enter','talk'],['NumpadEnter','talk'],['KeyM','map']]){
+    for(const [code,k] of [['ShiftLeft','dash'],['ShiftRight','dash'],['Space',alt?undefined:'jump'],['Enter','talk'],['NumpadEnter','talk'],['KeyM','map']]){
       assert.equal(keyAction(o,normalize(code)),k)
     }
   }
@@ -21,7 +35,7 @@ test('legacy directions, WASD, common shortcuts and normalized physical keys rem
   assert.deepEqual(readBindings({alt:true}),{})
 })
 test('all reassignment pairs keep one or two unique valid keys per command, without editing presets',()=>{
-  for(const [map,pad] of [[layout({}),false],[layout({alt:true}),false],[layout({},true),true]]){
+  for(const [map,pad] of [[layout({alt:false}),false],[layout({alt:true}),false],[layout({},true),true]]){
     const before=structuredClone(map)
     const codes=Object.values(map).flat().concat(pad?['Pad6']:['KeyQ','Mouse0','Numpad7','Digit8','Period','KeyF'])
     for(const k of actions)for(const slot of [0,1])for(const code of codes){
@@ -39,7 +53,7 @@ test('all reassignment pairs keep one or two unique valid keys per command, with
   }
 })
 test('conflict can move an alias and never silently orphan an action',()=>{
-  const map=layout({})
+  const map=layout({alt:false})
   const p=planBinding(map,'hit',1,'Space')
   assert.equal(p.other,'jump')
   assert.deepEqual(p.next.jump,['KeyZ'])
@@ -51,7 +65,7 @@ test('conflict can move an alias and never silently orphan an action',()=>{
   assert.deepEqual(q.next.hit,['KeyZ'])
 })
 test('bad preferences fall back per device and reserved buttons never overwrite safe bindings',()=>{
-  const map=layout({}),padKeys=layout({},true)
+  const map=layout({alt:false}),padKeys=layout({},true)
   for(const row of [['KeyX'],['AltLeft'],['MetaLeft'],[],['Pad0'],['F11'],['toString'],['KeyQ','Space','KeyW'],[null],{}]){
     assert.deepEqual(readBindings({customKeys:{...map,jump:row},padKeys,preset:true}),{padKeys})
   }
@@ -61,7 +75,7 @@ test('bad preferences fall back per device and reserved buttons never overwrite 
   assert.equal(keyName('Numpad0'),'Num0')
 })
 test('changing presets and returning to a saved layout keeps custom codes and emergency menu input',()=>{
-  const o={customKeys:{...layout({}),jump:['Mouse0'],hit:['Enter'],talk:['KeyQ'],pause:['KeyP']}}
+  const o={customKeys:{...layout({alt:false}),jump:['Mouse0'],hit:['Enter'],talk:['KeyQ'],pause:['KeyP']}}
   assert.equal(keyAction(o,'Enter'),'hit')
   assert.equal(keyAction(o,'Enter',true),'talk')
   assert.equal(keyAction(o,'Escape'),'pause')
@@ -79,6 +93,7 @@ test('changing presets and returning to a saved layout keeps custom codes and em
 function makeEditor(){
   const ui=new Controller(),saved=[]
   ui.input={clear(){},last:'keyboard'}
+  ui.options.alt=false
   ui.progress=fresh()
   ui.write=(name,data)=>{assert.equal(name,OPTIONS);saved.push(structuredClone(data));return true}
   ui.show('bindings')
@@ -123,7 +138,7 @@ test('editing a preset cannot silently replace the saved custom layout',()=>{
 })
 
 test('remapped dash and upward strike survive hit stop near a mailbox with no interaction',()=>{
-  const o={customKeys:{...layout({}),up:['KeyW'],hit:['KeyJ'],dash:['KeyL'],talk:['KeyF']}}
+  const o={customKeys:{...layout({alt:false}),up:['KeyW'],hit:['KeyJ'],dash:['KeyL'],talk:['KeyF']}}
   const held=(...codes)=>Object.fromEntries(codes.map(c=>[keyAction(o,c),true]))
   for(const hitStop of [0,.042]){
     const game=new Game({...fresh(),point:[262,589]})

@@ -16,7 +16,7 @@ export class Controller {
     this.incoming=null
     const prefs=load(OPTIONS)||{}
     this.options={
-      ...readBindings(prefs),alt:!!prefs.alt,music:clamp(Number(prefs.music??7),0,10),fx:clamp(Number(prefs.fx??8),0,10),
+      ...readBindings(prefs),alt:prefs.alt!==false,music:clamp(Number(prefs.music??7),0,10),fx:clamp(Number(prefs.fx??8),0,10),
       shake:prefs.shake!==false,tips:prefs.tips!==false,gentle:this.progress?this.progress.gentle:!!prefs.gentle
     }
     this.editor=null
@@ -386,6 +386,18 @@ export class Controller {
   }
   soundtrack(){
     const g=this.game
-    return g?.boss&&['play','announce','lost'].includes(g.mode)?(g.boss.id===7?'press':'duel'):'lanterns'
+    if(g?.boss&&['play','announce','lost'].includes(g.mode))
+      return g.boss.id===7?'press':g.boss.id===2?'hound':'duel'
+    const room=g?.room.id
+    if(['bamboo','dog','fans','tang','wall','king','sky','kite','drums'].includes(room))return 'ridge'
+    if(['tide','sea','lens','chen','climb','owl','mirror'].includes(room))return 'tide'
+    return 'lanterns'
+  }
+  soundScene(){
+    if(this.game&&this.pane)return 'quiet'
+    const g=this.game
+    if(g?.mode==='lost')return 'quiet'
+    if(g?.boss)return g.boss.phase>0?'final':'normal'
+    return g?.p&&g.p.y<g.room.floor-150?'high':'normal'
   }
 }

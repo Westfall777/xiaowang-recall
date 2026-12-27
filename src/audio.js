@@ -1,4 +1,4 @@
-// The score uses three pre-rendered original instrumental loops. Effects are short
+// The score uses six pre-rendered original instrumental loops. Effects are short
 // non-musical foley transients, scheduled on the same audio clock, with a limiter.
 export class Sound {
   constructor(files,options) {
@@ -19,7 +19,14 @@ export class Sound {
     const buf=this.noise.getChannelData(0)
     for(let i=0;i<buf.length;i++)buf[i]=Math.random()*2-1
     this.setVolume()
-    for(const name of ['lanterns','duel','press']){
+    const air=c.createBufferSource()
+    air.buffer=this.noise;air.loop=true;air.playbackRate.value=.64
+    this.filter=c.createBiquadFilter()
+    this.filter.type='bandpass';this.filter.Q.value=.72
+    this.breeze=c.createGain();this.breeze.gain.value=0
+    air.connect(this.filter).connect(this.breeze).connect(this.fx)
+    air.start()
+    for(const name of Object.keys(this.files)){
       const raw=atob(this.files[name].split(',')[1])
       const data=Uint8Array.from(raw,x=>x.charCodeAt(0))
       c.decodeAudioData(data.buffer).then(buffer=>{
@@ -27,7 +34,7 @@ export class Sound {
         bus.gain.value=0;bus.connect(this.music)
         const track={buffer,bus}
         this.channels[name]=track
-        if(this.desired===name)this.mix(name,true)
+        if(this.desired===name)this.mix(name,this.scene)
       }).catch(()=>{this.failed=true})
     }
   }
@@ -37,13 +44,22 @@ export class Sound {
     this.fx.gain.setTargetAtTime(this.options.fx/10,t,.018)
     this.music.gain.setTargetAtTime(this.options.music/10*.84,t,.022)
   }
-  mix(name,force=false){
-    if(!force&&this.desired===name)return
+  mix(name,scene='normal'){
     this.desired=name
+    this.scene=scene
     const c=this.ctx
-    if(!c)return
+    // During decoding keep the previous cue audible. Retain playback positions
+    // across quick retries, maps and the short trips through the central court.
+    if(!c||!this.channels[name]||(name===this.playing&&scene===this.mood))return
+    const t=c.currentTime,combat=['press','hound','duel'].includes(name)
+    const volume=scene==='quiet'?.38:scene==='final'?1.10:combat?.94:1
+    const water=name==='tide',wind=name==='ridge'
+    const level=water?.047:wind?(scene==='high'?.039:.021):0
+    this.breeze.gain.setTargetAtTime(level*(scene==='quiet'?.25:1),t,.48)
+    this.filter.frequency.setTargetAtTime(water?248:scene==='high'?910:510,t,.6)
     for(const [key,track] of Object.entries(this.channels)){
-      const active=key===name,b=track.bus.gain,t=c.currentTime
+      const active=key===name
+      if(!active&&!track.node)continue
       if(active&&!track.node){
         track.node=c.createBufferSource()
         track.node.buffer=track.buffer
@@ -51,9 +67,11 @@ export class Sound {
         track.node.connect(track.bus)
         track.node.start()
       }
-      b.cancelScheduledValues(t)
-      b.setTargetAtTime(active?1:0,t,active?.24:.13)
+      const gain=track.bus.gain
+      gain.cancelScheduledValues(t)
+      gain.setTargetAtTime(active?volume:0,t,combat?.25:.44)
     }
+    this.playing=name;this.mood=scene
   }
   effect(type) {
     const c=this.ctx
@@ -83,6 +101,9 @@ export class Sound {
       tone(f,f*.996,.61,v);tone(f*2.19,f*2.18,.31,.35*v)
     }
     switch(type){
+      case 'vanish':air(2050,160,.32,.31);tone(556,82,.29,.088,'triangle');break
+      case 'reveal':air(250,3100,.17,.26);tone(156,702,.13,.10,'triangle');break
+      case 'rewind':air(430,4100,.35,.31,2);tone(210,1130,.27,.089,'triangle');break
       case 'step':air(730,180,.073,.105);tone(117+Math.random()*16,81,.056,.062);break
       case 'jump':air(420,1700,.134,.105);tone(217,417,.127,.059,'triangle');break
       case 'double':air(880,3400,.17,.13);bell(1030,.049);break

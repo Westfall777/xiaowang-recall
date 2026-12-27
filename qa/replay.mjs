@@ -11,8 +11,8 @@ import { relayTape } from './relay.mjs'
 const order=process.argv[2]==='east'?'east':'west',ending=order==='west'?1:0
 const detour=process.argv.includes('--side')
 const bindings=process.argv.includes('--custom')?{
-  left:'KeyH',right:'KeyL',up:'KeyK',down:'KeyJ',jump:'KeyD',hit:'KeyF',
-  dash:'KeyG',heal:'KeyT',cast:'KeyY',talk:'KeyU',map:'KeyI',pause:'KeyP'
+  left:'KeyQ',right:'KeyR',up:'KeyT',down:'KeyY',jump:'KeyF',hit:'KeyG',
+  dash:'KeyH',heal:'KeyV',cast:'KeyB',talk:'KeyN',map:'KeyO',pause:'KeyP'
 }:null
 const data=journey({order,ending,detour})
 assert.equal(data.mode,'end')
@@ -143,9 +143,9 @@ try{
   assert.match((await get()).live,/home 继续历险/)
   await key('Enter')
   // Walk to the fallen photograph at the final station.
-  await page.keyboard.down(bindings?.right||'ArrowRight')
+  await page.keyboard.down(bindings?.right||'KeyD')
   await page.evaluate(()=>{for(let i=0;i<111;i++)window.drawNext()})
-  await page.keyboard.up(bindings?.right||'ArrowRight');await key(bindings?.talk||'e')
+  await page.keyboard.up(bindings?.right||'KeyD');await key(bindings?.talk||'e')
   assert.match((await get()).live,/撤回原图/)
   if(!ending)await key('ArrowRight')
   await key('Enter');await key('Escape')

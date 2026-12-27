@@ -14,7 +14,7 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'work'
 RELEASE = ROOT / 'release'
-TITLE = '空洞骑士3 小王历险记'
+TITLE = '小王历险记'
 RUNTIME = 'electron-v42.3.0-win32-x64.zip'
 RUNTIME_SHA = '01889ff05a2852b86f34e274f0fd7dc41f31ccc500a8d4e07d43f4984b8cec9a'
 EDITOR_SHA = 'b8dda19cd775798beeca7b4bf6fe2d27580d38d7d8c833ea173f7a1ba529d9cb'
